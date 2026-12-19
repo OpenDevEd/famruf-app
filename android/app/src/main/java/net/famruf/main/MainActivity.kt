@@ -33,6 +33,11 @@ import net.famruf.main.databinding.ActivityMainBinding
  */
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        private const val REQ_BASICS = 10
+        private const val REQ_CALL_MIC = 11
+    }
+
     private lateinit var binding: ActivityMainBinding
     private val logListener: () -> Unit = { runOnUiThread { refreshLog() } }
 
@@ -53,6 +58,7 @@ class MainActivity : AppCompatActivity() {
             Config.setRole(this, role)
             DiagLog.i("Role set to $role")
             subscribe()
+            requestBasics()
             refresh()
         }
         binding.savePairing.setOnClickListener {
@@ -96,9 +102,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Ask for the permissions every role needs, as soon as a role is chosen. */
+    private fun requestBasics() {
+        val wanted = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
+        if (Build.VERSION.SDK_INT >= 31) wanted += Manifest.permission.BLUETOOTH_CONNECT
+        val missing = wanted.filterNot { granted(it) }
+        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), REQ_BASICS)
+    }
+
     private fun placeCall() {
         if (Config.role(this) != Config.Role.CALLER) {
             toast("Dieses Telefon ist nicht als Anrufer eingestellt")
+            return
+        }
+        if (!granted(Manifest.permission.RECORD_AUDIO)) {
+            DiagLog.i("Asking for microphone permission before calling")
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_CALL_MIC)
             return
         }
         if (!Config.fcmSendConfigured || !Config.firebaseConfigured) {
@@ -241,7 +261,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        permissions.forEachIndexed { i, p ->
+            DiagLog.i("Permission ${p.substringAfterLast('.')}: " +
+                if (grantResults.getOrNull(i) == PackageManager.PERMISSION_GRANTED) "granted" else "denied")
+        }
         refresh()
+        if (requestCode == REQ_CALL_MIC) {
+            if (granted(Manifest.permission.RECORD_AUDIO)) placeCall()
+            else toast("Ohne Mikrofon kein Anruf")
+        }
     }
 
     private fun granted(p: String) =

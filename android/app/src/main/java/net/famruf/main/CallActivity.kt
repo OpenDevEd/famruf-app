@@ -49,6 +49,7 @@ class CallActivity : AppCompatActivity() {
     private var connectedAt = 0L
     private var timerJob: Job? = null
     private var finished = false
+    private var micProblem: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,19 +123,36 @@ class CallActivity : AppCompatActivity() {
                 newRoom.connect(BuildConfig.LIVEKIT_URL, token)
                 DiagLog.i("Joined room in ${SystemClock.elapsedRealtime() - t0} ms " +
                     "(${SystemClock.elapsedRealtime() - startedAt} ms after screen opened)")
-                newRoom.localParticipant.setMicrophoneEnabled(true)
-                DiagLog.i("Microphone on; audio device: " +
-                    "${(newRoom.audioHandler as? AudioSwitchHandler)?.selectedAudioDevice?.name}")
+                enableMicrophone(newRoom)
                 maxVolume()
                 if (newRoom.remoteParticipants.isNotEmpty()) markConnected()
                 else status(if (isCaller) "Es klingelt …" else "Warte auf Anrufer …")
                 waitForOtherSide()
             } catch (e: Exception) {
                 DiagLog.e("Connect failed", e)
-                status("Verbindung fehlgeschlagen")
+                status("Verbindung fehlgeschlagen:\n${e.javaClass.simpleName}: ${e.message?.take(120)}")
                 delay(4000)
                 endCall("connect failed")
             }
+        }
+    }
+
+    /** A missing microphone must not end the call: the wake-up test still counts. */
+    private suspend fun enableMicrophone(r: Room) {
+        val granted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            DiagLog.e("Microphone permission missing: joined without microphone")
+            micProblem = "Mikrofon nicht erlaubt – nur Hören"
+            return
+        }
+        try {
+            r.localParticipant.setMicrophoneEnabled(true)
+            DiagLog.i("Microphone on; audio device: " +
+                "${(r.audioHandler as? AudioSwitchHandler)?.selectedAudioDevice?.name}")
+        } catch (e: Exception) {
+            DiagLog.e("Microphone could not be switched on", e)
+            micProblem = "Mikrofon-Fehler – nur Hören"
         }
     }
 
@@ -175,7 +193,7 @@ class CallActivity : AppCompatActivity() {
     }
 
     private fun status(text: String) {
-        binding.status.text = text
+        binding.status.text = micProblem?.let { "$text\n$it" } ?: text
     }
 
     private fun endCall(why: String) {
