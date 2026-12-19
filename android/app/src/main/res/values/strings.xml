@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Familie</string>
+    <string name="channel_calls">Eingehende Anrufe</string>
+    <string name="incoming_call">Anruf von der Familie</string>
+    <string name="connecting">Verbinde …</string>
+    <string name="hang_up">Auflegen</string>
+    <string name="call">Anrufen</string>
+</resources>

@@ -1,0 +1,42 @@
+package net.famruf.main
+
+import android.content.Context
+
+/** Build-time configuration and the few stored preferences of step 0. */
+object Config {
+    val livekitConfigured: Boolean
+        get() = BuildConfig.LIVEKIT_URL.isNotEmpty() &&
+            BuildConfig.LIVEKIT_API_KEY.isNotEmpty() &&
+            BuildConfig.LIVEKIT_API_SECRET.isNotEmpty()
+
+    val firebaseConfigured: Boolean
+        get() = BuildConfig.FIREBASE_APP_ID.isNotEmpty() &&
+            BuildConfig.FIREBASE_API_KEY.isNotEmpty() &&
+            BuildConfig.FIREBASE_PROJECT_ID.isNotEmpty()
+
+    val fcmSendConfigured: Boolean
+        get() = BuildConfig.SA_CLIENT_EMAIL.isNotEmpty() && BuildConfig.SA_PRIVATE_KEY.isNotEmpty()
+
+    enum class Role { NONE, CALLEE, CALLER }
+
+    private const val PREFS = "famruf"
+    private const val KEY_ROLE = "role"
+    private const val KEY_PAIRING = "pairing"
+    const val DEFAULT_PAIRING = "test"
+
+    fun role(ctx: Context): Role =
+        runCatching { Role.valueOf(prefs(ctx).getString(KEY_ROLE, Role.NONE.name)!!) }
+            .getOrDefault(Role.NONE)
+
+    fun setRole(ctx: Context, role: Role) = prefs(ctx).edit().putString(KEY_ROLE, role.name).apply()
+
+    fun pairing(ctx: Context): String = prefs(ctx).getString(KEY_PAIRING, DEFAULT_PAIRING)!!
+
+    fun setPairing(ctx: Context, code: String) = prefs(ctx).edit().putString(KEY_PAIRING, code).apply()
+
+    /** FCM topic the callee listens on; allowed characters [a-zA-Z0-9-_.~%]. */
+    fun topic(ctx: Context): String =
+        "step0-" + pairing(ctx).replace(Regex("[^a-zA-Z0-9_.~-]"), "_")
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+}

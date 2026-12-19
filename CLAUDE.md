@@ -10,3 +10,9 @@
   without asking. Pushing from the sandbox needs `map:github` (or `map:ssh`), granted in `../.twrw`.
 - **No `.twrw` in this repo.** Sandbox grants (build folder, `map:github`) live
   only in the outer `../.twrw`; launch sessions from `../` or rely on it there.
+- **Android build:** `cd android && GRADLE_USER_HOME=$PWD/../build/gradle-home ./gradlew :app:assembleDebug`
+  (`~/.gradle` itself is read-only in the sandbox). APK under
+  `build/android/app/outputs/apk/debug/`. Step 0: `docs/step0.md`.
+- **Secrets:** `secrets/` is a gitignored symlink to the private notes repo's
+  `secrets/`. The debug build embeds them (step 0 only); never commit,
+  print or distribute them.

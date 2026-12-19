@@ -1,0 +1,261 @@
+package net.famruf.main
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.NotificationManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.Gravity
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import com.google.firebase.messaging.FirebaseMessaging
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import net.famruf.main.databinding.ActivityMainBinding
+
+/**
+ * Step 0 test screen: choose the role of this phone, set the pairing code,
+ * check every permission and setting the auto-answer depends on, call, and
+ * read the diagnostic log. Not the final care-app UI.
+ */
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+    private val logListener: () -> Unit = { runOnUiThread { refreshLog() } }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        binding.version.text = "Version ${BuildConfig.VERSION_NAME} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+        binding.pairing.setText(Config.pairing(this))
+        when (Config.role(this)) {
+            Config.Role.CALLEE -> binding.roleCallee.isChecked = true
+            Config.Role.CALLER -> binding.roleCaller.isChecked = true
+            Config.Role.NONE -> Unit
+        }
+        binding.role.setOnCheckedChangeListener { _, id ->
+            val role = if (id == R.id.roleCaller) Config.Role.CALLER else Config.Role.CALLEE
+            Config.setRole(this, role)
+            DiagLog.i("Role set to $role")
+            subscribe()
+            refresh()
+        }
+        binding.savePairing.setOnClickListener {
+            val code = binding.pairing.text.toString().trim().ifEmpty { Config.DEFAULT_PAIRING }
+            val oldTopic = Config.topic(this)
+            Config.setPairing(this, code)
+            if (Config.firebaseConfigured) FirebaseMessaging.getInstance().unsubscribeFromTopic(oldTopic)
+            DiagLog.i("Pairing code saved; topic ${Config.topic(this)}")
+            subscribe()
+            refresh()
+        }
+        binding.callButton.setOnClickListener { placeCall() }
+        binding.selfTest.setOnClickListener { selfTest() }
+        binding.clearLog.setOnClickListener { DiagLog.clear() }
+
+        subscribe()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        DiagLog.addListener(logListener)
+        refresh()
+    }
+
+    override fun onPause() {
+        DiagLog.removeListener(logListener)
+        super.onPause()
+    }
+
+    /** The callee listens on its pairing topic; the caller does not. */
+    private fun subscribe() {
+        if (!Config.firebaseConfigured) return
+        val topic = Config.topic(this)
+        val fm = FirebaseMessaging.getInstance()
+        if (Config.role(this) == Config.Role.CALLEE) {
+            fm.subscribeToTopic(topic)
+                .addOnSuccessListener { DiagLog.i("Subscribed to $topic") }
+                .addOnFailureListener { DiagLog.e("Subscribe to $topic failed", it) }
+        } else {
+            fm.unsubscribeFromTopic(topic)
+        }
+    }
+
+    private fun placeCall() {
+        if (Config.role(this) != Config.Role.CALLER) {
+            toast("Dieses Telefon ist nicht als Anrufer eingestellt")
+            return
+        }
+        if (!Config.fcmSendConfigured || !Config.firebaseConfigured) {
+            toast("Nicht eingerichtet (Firebase)")
+            return
+        }
+        val room = "step0-" + UUID.randomUUID().toString().take(8)
+        val topic = Config.topic(this)
+        DiagLog.i("Calling: room=$room topic=$topic")
+        lifecycleScope.launch {
+            try {
+                val name = withContext(Dispatchers.IO) {
+                    FcmSender.send(topic, mapOf(
+                        "type" to "call",
+                        "room" to room,
+                        "from" to Build.MODEL,
+                        "sent" to System.currentTimeMillis().toString(),
+                    ))
+                }
+                DiagLog.i("Wake-up sent ($name)")
+                startActivity(CallActivity.intent(this@MainActivity, room, caller = true))
+            } catch (e: Exception) {
+                DiagLog.e("Sending wake-up failed", e)
+                toast("Senden fehlgeschlagen: ${e.message}")
+            }
+        }
+    }
+
+    /** Caller sends a ping; callee checks its own setup and logs the result. */
+    private fun selfTest() {
+        DiagLog.i("Self-test: role=${Config.role(this)} topic=${Config.topic(this)} " +
+            "livekit=${Config.livekitConfigured} firebase=${Config.firebaseConfigured} " +
+            "fcmSend=${Config.fcmSendConfigured}")
+        checks().forEach { DiagLog.i("  ${if (it.ok) "OK " else "NO "} ${it.label}") }
+        if (Config.role(this) == Config.Role.CALLER && Config.fcmSendConfigured) {
+            lifecycleScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        FcmSender.send(Config.topic(this@MainActivity), mapOf(
+                            "type" to "ping", "sent" to System.currentTimeMillis().toString()))
+                    }
+                }.onSuccess { DiagLog.i("Ping sent; check the callee's log") }
+                    .onFailure { DiagLog.e("Ping failed", it) }
+            }
+        }
+    }
+
+    // --- checklist ---------------------------------------------------------
+
+    private class Check(val label: String, val ok: Boolean, val fix: (() -> Unit)? = null)
+
+    private fun checks(): List<Check> {
+        val nm = getSystemService(NotificationManager::class.java)
+        val pm = getSystemService(PowerManager::class.java)
+        val callee = Config.role(this) == Config.Role.CALLEE
+        val list = mutableListOf(
+            Check("Rolle gewählt", Config.role(this) != Config.Role.NONE),
+            Check("LiveKit eingerichtet (Build)", Config.livekitConfigured),
+            Check("Firebase eingerichtet (Build)", Config.firebaseConfigured),
+            Check("Mikrofon erlaubt", granted(Manifest.permission.RECORD_AUDIO)) {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+            },
+        )
+        if (Build.VERSION.SDK_INT >= 33) {
+            list += Check("Benachrichtigungen erlaubt", nm.areNotificationsEnabled()) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
+            }
+        } else {
+            list += Check("Benachrichtigungen erlaubt", nm.areNotificationsEnabled()) { openAppNotificationSettings() }
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            list += Check("Bluetooth (Headset) erlaubt", granted(Manifest.permission.BLUETOOTH_CONNECT)) {
+                requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 3)
+            }
+        }
+        if (callee) {
+            list += Check(
+                "Vollbild-Benachrichtigung erlaubt",
+                Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()
+            ) {
+                if (Build.VERSION.SDK_INT >= 34) startSettings(
+                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))
+                )
+            }
+            list += Check("Anrufkanal laut (Wichtigkeit hoch)",
+                (nm.getNotificationChannel(CallNotifier.CHANNEL_ID)?.importance ?: 0) >= NotificationManager.IMPORTANCE_HIGH
+            ) { openAppNotificationSettings() }
+            list += Check("Über anderen Apps einblenden (optional)", Settings.canDrawOverlays(this)) {
+                startSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
+            list += Check("Akku-Optimierung aus", pm.isIgnoringBatteryOptimizations(packageName)) {
+                @SuppressLint("BatteryLife")
+                val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+                startSettings(i)
+            }
+        }
+        return list
+    }
+
+    private fun refresh() {
+        val callee = Config.role(this) == Config.Role.CALLEE
+        binding.callButton.isEnabled = Config.role(this) == Config.Role.CALLER
+        binding.callButton.alpha = if (binding.callButton.isEnabled) 1f else 0.4f
+        binding.callButton.text = if (callee) "Wartet auf Anrufe" else getString(R.string.call)
+
+        val box = binding.checklist
+        box.removeAllViews()
+        for (c in checks()) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(TextView(this).apply {
+                text = (if (c.ok) "●  " else "○  ") + c.label
+                setTextColor(if (c.ok) Color.rgb(27, 94, 32) else Color.rgb(183, 28, 28))
+                textSize = 16f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            if (!c.ok && c.fix != null) {
+                row.addView(Button(this).apply {
+                    text = "Ändern"
+                    setOnClickListener { c.fix.invoke() }
+                })
+            }
+            box.addView(row)
+        }
+        if (callee) {
+            box.addView(TextView(this).apply {
+                text = "Außerdem von Hand prüfen: Hersteller-Einstellungen für Hintergrund/Autostart " +
+                    "(z. B. Samsung: nicht in „Schlafende Apps“), Bildschirmsperre beliebig."
+                textSize = 13f
+            })
+        }
+        refreshLog()
+    }
+
+    private fun refreshLog() {
+        binding.log.text = DiagLog.tail()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        refresh()
+    }
+
+    private fun granted(p: String) =
+        ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    private fun openAppNotificationSettings() = startSettings(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+    )
+
+    private fun startSettings(i: Intent) {
+        runCatching { startActivity(i) }.onFailure {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+}

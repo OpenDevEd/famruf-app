@@ -1,0 +1,37 @@
+package net.famruf.main
+
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+
+/**
+ * Callee side: receives the wake-up message. Data messages sent with HIGH
+ * priority are delivered even in Doze; the app then has a short window in
+ * which it may show a full-screen notification.
+ */
+class CallMessagingService : FirebaseMessagingService() {
+
+    override fun onMessageReceived(message: RemoteMessage) {
+        val data = message.data
+        val sentAt = data["sent"]?.toLongOrNull()
+        val delay = if (sentAt != null) "${System.currentTimeMillis() - sentAt} ms after sending" else "?"
+        DiagLog.i("FCM received: type=${data["type"]} room=${data["room"]} " +
+            "priority=${message.priority}/${message.originalPriority} ($delay)")
+
+        if (Config.role(this) != Config.Role.CALLEE) {
+            DiagLog.w("Ignored: this phone is not set up as the callee")
+            return
+        }
+        when (data["type"]) {
+            "call" -> {
+                val room = data["room"] ?: return
+                CallNotifier.showIncoming(this, room, data["from"] ?: "?")
+            }
+            "ping" -> DiagLog.i("Self-test ping received")
+            else -> DiagLog.w("Unknown message type")
+        }
+    }
+
+    override fun onNewToken(token: String) {
+        DiagLog.i("FCM token refreshed")
+    }
+}

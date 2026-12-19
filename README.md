@@ -6,6 +6,12 @@ app for the supported person and a family app for relatives and friends.
 The design documents are kept in a separate repository and are not
 public yet.
 
+## Status
+
+**Step 0** (does the phone answer a call with nobody touching it?): test
+app in `android/`, instructions and test matrix in
+[`docs/step0.md`](docs/step0.md).
+
 ## Build output
 
 Build output does **not** go into this repository. `build` is a **local
