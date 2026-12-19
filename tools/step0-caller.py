@@ -11,6 +11,9 @@ Usage:
   step0-caller.py --link-only     print a link for a new room and exit
   step0-caller.py --room R        send the wake-up for room R (link printed too)
   step0-caller.py --ping          send a self-test ping instead of a call
+  step0-caller.py --watch 60      unattended: no link; send the wake-up, ask
+                                  LiveKit when the phone joins (up to 60 s),
+                                  report the time, then close the room
 
 Credentials: the folder in FAMRUF_SECRETS_DIR, or secrets/ in the repository
 root (see docs/step0.md). Needs python3 and openssl; prints no secret except
@@ -74,6 +77,44 @@ def livekit_token(lk: dict, identity: str, room: str) -> str:
                lambda m: hmac.new(secret, m, hashlib.sha256).digest())
 
 
+def admin_token(lk: dict, room: str) -> str:
+    now = int(time.time())
+    claims = {"iss": lk["LIVEKIT_API_KEY"], "sub": "step0-watch", "nbf": now - 10, "exp": now + 600,
+              "video": {"room": room, "roomAdmin": True, "roomList": True, "roomCreate": True}}
+    secret = lk["LIVEKIT_API_SECRET"].encode()
+    return jwt({"alg": "HS256", "typ": "JWT"}, claims,
+               lambda m: hmac.new(secret, m, hashlib.sha256).digest())
+
+
+def room_service(lk: dict, room: str, method: str, body: dict):
+    base = lk["LIVEKIT_URL"].replace("wss://", "https://").replace("ws://", "http://").rstrip("/")
+    code, text = post(f"{base}/twirp/livekit.RoomService/{method}", json.dumps(body).encode(),
+                      {"Authorization": "Bearer " + admin_token(lk, room),
+                       "Content-Type": "application/json"})
+    return code, (json.loads(text) if text.strip().startswith("{") else {})
+
+
+def watch(lk: dict, room: str, sent: float, limit: int) -> int:
+    seen = {}
+    while time.time() - sent < limit:
+        code, r = room_service(lk, room, "ListParticipants", {"room": room})
+        if code == 200:
+            for p in r.get("participants", []):
+                ident = p.get("identity", "?")
+                if ident not in seen:
+                    seen[ident] = time.time() - sent
+                    print(f"  joined: {ident} after {seen[ident]:.1f} s")
+            if seen:
+                break
+        time.sleep(0.5)
+    if not seen:
+        print(f"RESULT: nobody joined within {limit} s")
+    time.sleep(3)
+    code, _ = room_service(lk, room, "DeleteRoom", {"room": room})
+    print(f"Room closed (HTTP {code}).")
+    return 0 if seen else 1
+
+
 def fcm_access_token(sa: dict) -> str:
     now = int(time.time())
     claims = {"iss": sa["client_email"], "scope": "https://www.googleapis.com/auth/firebase.messaging",
@@ -114,6 +155,8 @@ def main() -> None:
     ap.add_argument("--link-only", action="store_true", help="print the link and exit")
     ap.add_argument("--no-wait", action="store_true", help="send the wake-up without waiting for Enter")
     ap.add_argument("--ping", action="store_true", help="send a self-test ping instead of a call")
+    ap.add_argument("--watch", type=int, metavar="SECONDS",
+                    help="unattended: no link; wait up to SECONDS for the phone to join, then close the room")
     a = ap.parse_args()
 
     topic = "step0-" + re.sub(r"[^a-zA-Z0-9_.~-]", "_", a.code)
@@ -126,6 +169,12 @@ def main() -> None:
 
     lk = load_livekit()
     room = a.room or "step0-" + uuid.uuid4().hex[:8]
+    if a.watch:
+        print(f"Room: {room}")
+        sent = time.time()
+        send(sa, topic, {"type": "call", "room": room, "caller": "watch",
+                         "sent": str(int(sent * 1000))})
+        sys.exit(watch(lk, room, sent, a.watch))
     link = "https://meet.livekit.io/custom?" + urllib.parse.urlencode(
         {"liveKitUrl": lk["LIVEKIT_URL"], "token": livekit_token(lk, "caller-desktop", room)})
     print(f"Room: {room}")
