@@ -87,6 +87,24 @@ checklist until every line is green (each red line has an „Ändern" button):
 Then press „Selbsttest" on the caller: the callee's log should show
 „Self-test ping received" within a few seconds.
 
+## With only one phone
+
+The phone is the callee (the side being tested); a computer plays the
+caller with `tools/step0-caller.py` (python3 and openssl, same secrets
+folder):
+
+```bash
+tools/step0-caller.py --ping            # self-test: the phone logs "Self-test ping received"
+tools/step0-caller.py                   # prints a LiveKit Meet link; open it in a browser,
+                                        # join, press Enter: the phone is woken and joins
+tools/step0-caller.py --link-only       # just a link for a new room …
+tools/step0-caller.py --room ROOM --no-wait   # … and the wake-up for it, later
+```
+
+Use the pairing code set on the phone (`--code`, default `test`). The
+browser end runs on LiveKit's hosted Meet page; the link carries a room
+token valid for one hour.
+
 ## Test matrix
 
 Run each test at least three times. Record on the callee: did the call

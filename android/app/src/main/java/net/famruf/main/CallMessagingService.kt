@@ -24,7 +24,7 @@ class CallMessagingService : FirebaseMessagingService() {
         when (data["type"]) {
             "call" -> {
                 val room = data["room"] ?: return
-                CallNotifier.showIncoming(this, room, data["from"] ?: "?")
+                CallNotifier.showIncoming(this, room, data["caller"] ?: "?")
             }
             "ping" -> DiagLog.i("Self-test ping received")
             else -> DiagLog.w("Unknown message type")

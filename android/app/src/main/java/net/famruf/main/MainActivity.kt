@@ -134,7 +134,7 @@ class MainActivity : AppCompatActivity() {
                     FcmSender.send(topic, mapOf(
                         "type" to "call",
                         "room" to room,
-                        "from" to Build.MODEL,
+                        "caller" to Build.MODEL,
                         "sent" to System.currentTimeMillis().toString(),
                     ))
                 }
