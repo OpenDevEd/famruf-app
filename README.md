@@ -16,3 +16,7 @@ symlink** (gitignored) to this machine's build folder outside the repo:
 Gradle build directories, Cargo/Tauri `target`
 (`CARGO_TARGET_DIR=$PWD/build/target`), caches and generated APKs go under
 `build/`.
+
+## Licence
+
+GNU Affero General Public License v3.0 — see [LICENSE](LICENSE).
