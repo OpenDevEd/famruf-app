@@ -7,3 +7,6 @@ local/
 
 # Local symlink to this machine's build folder (never committed)
 /build
+
+# Local symlink to the private secrets folder (never committed)
+/secrets
