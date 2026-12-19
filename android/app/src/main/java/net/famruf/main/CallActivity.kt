@@ -50,6 +50,7 @@ class CallActivity : AppCompatActivity() {
     private var timerJob: Job? = null
     private var finished = false
     private var micProblem: String? = null
+    private var announcer: Announcer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,6 +70,7 @@ class CallActivity : AppCompatActivity() {
             endCall("hung up here")
         }
         DiagLog.i("Call screen opened: role=${if (isCaller) "caller" else "callee"} room=$roomName")
+        if (!isCaller) announcer = Announcer(this)
         startTimer()
         connect()
     }
@@ -116,6 +118,15 @@ class CallActivity : AppCompatActivity() {
             }
         }
 
+        // Callee: the announcement plays while the room is joined in parallel;
+        // the microphone opens only after it has finished.
+        val announced = announcer?.let { a ->
+            lifecycleScope.launch {
+                status("Anruf wird verbunden …")
+                a.announce("Anruf. Verbindung wird hergestellt.")
+            }
+        }
+
         lifecycleScope.launch {
             try {
                 val token = withContext(Dispatchers.Default) { Jwt.livekitToken(identity, roomName) }
@@ -123,6 +134,8 @@ class CallActivity : AppCompatActivity() {
                 newRoom.connect(BuildConfig.LIVEKIT_URL, token)
                 DiagLog.i("Joined room in ${SystemClock.elapsedRealtime() - t0} ms " +
                     "(${SystemClock.elapsedRealtime() - startedAt} ms after screen opened)")
+                announced?.join()
+                DiagLog.i("Opening microphone ${SystemClock.elapsedRealtime() - startedAt} ms after screen opened")
                 enableMicrophone(newRoom)
                 maxVolume()
                 if (newRoom.remoteParticipants.isNotEmpty()) markConnected()
@@ -201,6 +214,7 @@ class CallActivity : AppCompatActivity() {
         finished = true
         DiagLog.i("Call ended: $why")
         timerJob?.cancel()
+        announcer?.release()
         room?.let {
             runCatching { it.disconnect() }
             runCatching { it.release() }

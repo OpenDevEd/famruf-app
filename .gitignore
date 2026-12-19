@@ -10,3 +10,4 @@ local/
 
 # Local symlink to the private secrets folder (never committed)
 /secrets
+__pycache__/
