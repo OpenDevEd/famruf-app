@@ -1,0 +1,9 @@
+# Scratch and local-only files
+tmp/
+local/
+
+# Local Claude Code settings
+.claude/
+
+# Local symlink to this machine's build folder (never committed)
+/build
