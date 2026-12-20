@@ -141,8 +141,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun placeCall() {
-        if (Config.role(this) != Config.Role.CALLER) {
-            toast("Dieses Telefon ist nicht als Familie eingestellt")
+        if (Config.role(this) == Config.Role.NONE) {
+            toast("Bitte zuerst eine Rolle wählen")
             return
         }
         if (!granted(Manifest.permission.RECORD_AUDIO)) {
@@ -152,6 +152,10 @@ class MainActivity : AppCompatActivity() {
         }
         if (!Config.fcmSendConfigured || !Config.firebaseConfigured) {
             toast("Nicht eingerichtet (Firebase)")
+            return
+        }
+        if (Config.role(this) == Config.Role.CALLEE) {
+            callFamily()
             return
         }
         val room = "step0-" + UUID.randomUUID().toString().take(8)
@@ -173,6 +177,24 @@ class MainActivity : AppCompatActivity() {
                 DiagLog.e("Sending wake-up failed", e)
                 toast("Senden fehlgeschlagen: ${e.message}")
             }
+        }
+    }
+
+    /**
+     * Omatelefon: a normal call to all family phones (like the alarm path,
+     * but „Oma ruft an“, not an emergency). Rings them through silent mode;
+     * whoever accepts joins, several make a group call.
+     */
+    private fun callFamily() {
+        DiagLog.i("Calling the family")
+        lifecycleScope.launch {
+            val room = withContext(Dispatchers.IO) {
+                runCatching { FallAlarm.sendAlarm(this@MainActivity, "call") }
+                    .onFailure { DiagLog.e("Call to the family failed", it) }.getOrNull()
+            }
+            if (room == null) { toast("Anruf konnte nicht gesendet werden"); return@launch }
+            startActivity(CallActivity.intent(this@MainActivity, room, caller = true,
+                title = "Anruf an die Familie", announce = false, timeoutMs = 90_000))
         }
     }
 
@@ -283,9 +305,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun refresh() {
         val callee = Config.role(this) == Config.Role.CALLEE
-        binding.callButton.isEnabled = Config.role(this) == Config.Role.CALLER
+        binding.callButton.isEnabled = Config.role(this) != Config.Role.NONE
         binding.callButton.alpha = if (binding.callButton.isEnabled) 1f else 0.4f
-        binding.callButton.text = if (callee) "Wartet auf Anrufe" else getString(R.string.call)
+        binding.callButton.text = if (callee) "Familie anrufen" else getString(R.string.call)
         binding.fallBox.visibility = if (callee) android.view.View.VISIBLE else android.view.View.GONE
         if (binding.fallSwitch.isChecked != Config.fallDetection(this)) binding.fallSwitch.isChecked = Config.fallDetection(this)
 

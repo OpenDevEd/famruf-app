@@ -150,6 +150,13 @@ Fall detection restarts after a reboot or an app update.
 
 Raw sensor data never leaves the phone; only the alarm does.
 
+### Calls from the Omatelefon (from 0.0.17)
+
+On the Omatelefon the big button is „Familie anrufen": the same path as the
+alarm (FCM to `step0-<code>-b`, reason `call`), but the family phones show a
+green „Anruf" screen and say „<Name> ruft an." with their own ringtone,
+through silent mode, for up to 90 s. Whoever accepts joins the call.
+
 ### Tests
 
 | # | Test | Expect |

@@ -66,11 +66,12 @@ object FallAlarm {
         return room
     }
 
-    /** B's phone: an alarm arrived. */
+    /** B's phone: an alarm (or a normal call from the Omatelefon, reason "call") arrived. */
     fun showAlarm(ctx: Context, room: String, reason: String, from: String, name: String) {
         wakeBriefly(ctx)
         val intent = AlarmActivity.intent(ctx, room, reason, from, name)
-        bringUp(ctx, intent, ID_ALARM, ctx.getString(R.string.alarm_title), AlarmActivity.spoken(reason, name))
+        val title = if (AlarmActivity.isCall(reason)) "Anruf" else ctx.getString(R.string.alarm_title)
+        bringUp(ctx, intent, ID_ALARM, title, AlarmActivity.spoken(reason, name))
     }
 
     fun cancelNotifications(ctx: Context) {
