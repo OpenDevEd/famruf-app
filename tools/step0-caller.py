@@ -11,6 +11,10 @@ Usage:
   step0-caller.py --link-only     print a link for a new room and exit
   step0-caller.py --room R        send the wake-up for room R (link printed too)
   step0-caller.py --ping          send a self-test ping instead of a call
+  step0-caller.py --alarm 180     simulate a fallen phone: send an alarm to
+                                  every phone in the role "Anrufer" (topic
+                                  step0-<code>-b) and report who joins the
+                                  shared call room, for up to 180 s
   step0-caller.py --watch 60      unattended: no link; send the wake-up, ask
                                   LiveKit when the phone joins (up to 60 s),
                                   report the time, then close the room
@@ -115,6 +119,27 @@ def watch(lk: dict, room: str, sent: float, limit: int) -> int:
     return 0 if seen else 1
 
 
+def watch_group(lk: dict, room: str, sent: float, limit: int) -> int:
+    """Report every join and leave in the room until it is empty again or time runs out."""
+    present = set()
+    ever = set()
+    while time.time() - sent < limit:
+        code, r = room_service(lk, room, "ListParticipants", {"room": room})
+        now = {p.get("identity", "?") for p in r.get("participants", [])} if code == 200 else set()
+        for ident in sorted(now - present):
+            print(f"  joined: {ident} after {time.time() - sent:.1f} s ({len(now)} in the call)")
+        for ident in sorted(present - now):
+            print(f"  left:   {ident} after {time.time() - sent:.1f} s ({len(now)} in the call)")
+        present = now
+        ever |= now
+        if ever and not present:
+            break
+        time.sleep(1)
+    print(f"RESULT: {len(ever)} phone(s) joined: {', '.join(sorted(ever)) or 'none'}")
+    room_service(lk, room, "DeleteRoom", {"room": room})
+    return 0 if ever else 1
+
+
 def fcm_access_token(sa: dict) -> str:
     now = int(time.time())
     claims = {"iss": sa["client_email"], "scope": "https://www.googleapis.com/auth/firebase.messaging",
@@ -155,6 +180,8 @@ def main() -> None:
     ap.add_argument("--link-only", action="store_true", help="print the link and exit")
     ap.add_argument("--no-wait", action="store_true", help="send the wake-up without waiting for Enter")
     ap.add_argument("--ping", action="store_true", help="send a self-test ping instead of a call")
+    ap.add_argument("--alarm", type=int, metavar="SECONDS",
+                    help="simulate a fallen phone: alarm to all callers, report who joins")
     ap.add_argument("--watch", type=int, metavar="SECONDS",
                     help="unattended: no link; wait up to SECONDS for the phone to join, then close the room")
     a = ap.parse_args()
@@ -169,6 +196,13 @@ def main() -> None:
 
     lk = load_livekit()
     room = a.room or "step0-" + uuid.uuid4().hex[:8]
+    if a.alarm:
+        room = "alarm-" + uuid.uuid4().hex[:8]
+        print(f"Room: {room}")
+        sent = time.time()
+        send(sa, topic + "-b", {"type": "alarm", "reason": "simulated", "room": room,
+                                "caller": "Test (Sitzung)", "sent": str(int(sent * 1000))})
+        sys.exit(watch_group(lk, room, sent, a.alarm))
     if a.watch:
         print(f"Room: {room}")
         sent = time.time()
