@@ -50,7 +50,7 @@ class FallCheckActivity : AppCompatActivity() {
 
         val a = Announcer(this).also { announcer = it }
         loop = lifecycleScope.launch {
-            while (isActive) a.announce("Alles in Ordnung? Bitte tippen Sie auf: Mir geht es gut.", 3000)
+            while (isActive) a.announce("Bist du okay?", 3000)
         }
         lifecycleScope.launch {
             val start = SystemClock.elapsedRealtime()
