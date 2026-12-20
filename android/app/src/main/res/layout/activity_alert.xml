@@ -43,6 +43,14 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
+    <!-- Fall check only: „Mir geht es gut" must be slid up (not tapped). -->
+    <net.famruf.main.SlideUpView
+        android:id="@+id/slideOk"
+        android:layout_width="150dp"
+        android:layout_height="0dp"
+        android:layout_weight="3"
+        android:visibility="gone" />
+
     <Button
         android:id="@+id/primary"
         android:layout_width="match_parent"

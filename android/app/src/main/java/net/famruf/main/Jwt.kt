@@ -23,7 +23,8 @@ object Jwt {
 
     private fun now() = System.currentTimeMillis() / 1000
 
-    fun livekitToken(identity: String, room: String, ttlSeconds: Long = 3600): String {
+    /** [name]: shown to the others in the call (participant list). */
+    fun livekitToken(identity: String, room: String, ttlSeconds: Long = 3600, name: String = identity): String {
         val header = JSONObject().put("alg", "HS256").put("typ", "JWT")
         val video = JSONObject()
             .put("room", room)
@@ -33,7 +34,7 @@ object Jwt {
         val claims = JSONObject()
             .put("iss", BuildConfig.LIVEKIT_API_KEY)
             .put("sub", identity)
-            .put("name", identity)
+            .put("name", name)
             .put("nbf", now() - 10)
             .put("exp", now() + ttlSeconds)
             .put("video", video)

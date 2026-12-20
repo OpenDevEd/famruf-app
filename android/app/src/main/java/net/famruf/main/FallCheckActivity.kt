@@ -43,9 +43,11 @@ class FallCheckActivity : AppCompatActivity() {
         binding.title.text = getString(R.string.fall_question)
         binding.text.text = if (reason == "simulated") "Test: Sturz simuliert" else
             "Das Telefon hat einen Sturz bemerkt.\nOhne Antwort wird die Familie gerufen."
-        binding.primary.text = getString(R.string.fall_ok)
+        binding.primary.visibility = android.view.View.GONE
+        binding.slideOk.visibility = android.view.View.VISIBLE
+        binding.slideOk.label = getString(R.string.fall_ok)
+        binding.slideOk.onSlid = { cancelled() }
         binding.secondary.text = getString(R.string.fall_help)
-        binding.primary.setOnClickListener { cancelled() }
         binding.secondary.setOnClickListener { raise("help pressed") }
         DiagLog.i("Fall check shown (reason=$reason), countdown $COUNTDOWN_S s")
 
@@ -86,7 +88,8 @@ class FallCheckActivity : AppCompatActivity() {
         binding.title.text = "Hilfe wird gerufen"
         binding.text.text = "Die Familie wird benachrichtigt …"
         binding.countdown.text = ""
-        binding.primary.isEnabled = false
+        binding.slideOk.isEnabled = false
+        binding.slideOk.visibility = android.view.View.GONE
         binding.secondary.isEnabled = false
         lifecycleScope.launch {
             var room: String? = null

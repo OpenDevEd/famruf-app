@@ -118,10 +118,12 @@ class CallActivity : AppCompatActivity() {
                 when (event) {
                     is RoomEvent.ParticipantConnected -> {
                         DiagLog.i("Remote joined: ${event.participant.identity?.value}")
+                        showParticipants(newRoom)
                         markConnected()
                     }
                     is RoomEvent.ParticipantDisconnected -> {
                         DiagLog.i("Remote left: ${event.participant.identity?.value}")
+                        showParticipants(newRoom)
                         if (newRoom.remoteParticipants.isEmpty()) endCall("other side hung up")
                     }
                     is RoomEvent.Reconnecting -> { DiagLog.w("Reconnecting"); status("Verbindung wird wiederhergestellt …") }
@@ -146,7 +148,9 @@ class CallActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
-                val token = withContext(Dispatchers.Default) { Jwt.livekitToken(identity, roomName) }
+                val token = withContext(Dispatchers.Default) {
+                    Jwt.livekitToken(identity, roomName, name = Config.name(this@CallActivity).ifEmpty { android.os.Build.MODEL })
+                }
                 val t0 = SystemClock.elapsedRealtime()
                 newRoom.connect(BuildConfig.LIVEKIT_URL, token)
                 DiagLog.i("Joined room in ${SystemClock.elapsedRealtime() - t0} ms " +
@@ -154,6 +158,7 @@ class CallActivity : AppCompatActivity() {
                 announced?.join()
                 DiagLog.i("Opening microphone ${SystemClock.elapsedRealtime() - startedAt} ms after screen opened")
                 enableMicrophone(newRoom)
+                showParticipants(newRoom)
                 maxVolume()
                 if (newRoom.remoteParticipants.isNotEmpty()) markConnected()
                 else status(if (isCaller) "Es klingelt …" else "Warte auf Anrufer …")
@@ -210,6 +215,15 @@ class CallActivity : AppCompatActivity() {
         val max = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
         runCatching { am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, max, 0) }
             .onFailure { DiagLog.w("Could not set call volume: ${it.message}") }
+    }
+
+    /** Who is in the call, live: „Im Gespräch: ich, Oma, Paul“. */
+    private fun showParticipants(r: Room) {
+        val others = r.remoteParticipants.values.map { p ->
+            p.name?.takeIf { it.isNotBlank() } ?: p.identity?.value ?: "?"
+        }.sorted()
+        binding.participants.text = if (others.isEmpty()) "Noch niemand sonst im Gespräch"
+            else "Im Gespräch: ich, " + others.joinToString(", ")
     }
 
     private fun startTimer() {
