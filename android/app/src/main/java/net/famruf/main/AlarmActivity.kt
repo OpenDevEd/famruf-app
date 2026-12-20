@@ -50,6 +50,7 @@ class AlarmActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Updater.busy.incrementAndGet()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         binding = ActivityAlertBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -96,6 +97,7 @@ class AlarmActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         silence("screen closed")
+        Updater.busy.decrementAndGet()
         super.onDestroy()
     }
 }

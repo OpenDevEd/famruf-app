@@ -68,6 +68,7 @@ class CallActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Updater.busy.incrementAndGet()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         binding = ActivityCallBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -241,6 +242,7 @@ class CallActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         if (!finished) endCall("screen closed")
+        Updater.busy.decrementAndGet()
         super.onDestroy()
     }
 }

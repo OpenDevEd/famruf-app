@@ -41,6 +41,7 @@ fun lit(s: String?): String =
 val appPackage = "net.famruf.main"
 
 val livekit = readEnv(secretsDir.resolve("livekit.env"))
+val update = readEnv(secretsDir.resolve("update.env"))
 val googleServices = readJson(secretsDir.resolve("firebase/google-services.json"))
 val serviceAccount = readJson(secretsDir.resolve("firebase/service-account.json"))
 
@@ -72,8 +73,8 @@ android {
         applicationId = appPackage
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.0.9-step0b"
+        versionCode = 10
+        versionName = "0.0.10-step0b"
     }
 
     buildFeatures {
@@ -92,13 +93,14 @@ android {
             buildConfigField("String", "FIREBASE_SENDER_ID", lit(projectInfo["project_number"] as? String))
             buildConfigField("String", "SA_CLIENT_EMAIL", lit(serviceAccount["client_email"] as? String))
             buildConfigField("String", "SA_PRIVATE_KEY", lit(serviceAccount["private_key"] as? String))
+            buildConfigField("String", "UPDATE_KEY", lit(update["UPDATE_KEY"]))
         }
         release {
             isMinifyEnabled = false
             for (name in listOf(
                 "LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET",
                 "FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID",
-                "FIREBASE_SENDER_ID", "SA_CLIENT_EMAIL", "SA_PRIVATE_KEY",
+                "FIREBASE_SENDER_ID", "SA_CLIENT_EMAIL", "SA_PRIVATE_KEY", "UPDATE_KEY",
             )) buildConfigField("String", name, lit(""))
         }
     }
@@ -118,6 +120,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
     implementation("io.livekit:livekit-android:2.32.0")
     implementation("com.google.firebase:firebase-messaging:25.0.1")
+
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
 
     testImplementation("junit:junit:4.13.2")
 }

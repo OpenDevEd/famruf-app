@@ -246,6 +246,9 @@ class MainActivity : AppCompatActivity() {
             val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
             startSettings(i)
         }
+        list += Check("Updates installieren erlaubt", Updater.canInstall(this)) {
+            startSettings(Updater.installSettings(this))
+        }
         if (callee && Config.fallDetection(this)) {
             list += Check("Sturzerkennung läuft", FallService.running) { FallService.start(this) }
         }

@@ -163,6 +163,31 @@ Known limits: it only works while the phone is carried; a dropped phone
 looks like a fall (hence the question); thresholds are first guesses to be
 tuned from F3–F6.
 
+## Self-update (from 0.0.10)
+
+The test app updates itself; no manual install after this version.
+
+1. Build, then `tools/publish-update.py encrypt`: writes
+   `build/update/famruf-update.bin`, the APK encrypted with AES-256-CTR and
+   authenticated with HMAC-SHA256 (key `UPDATE_KEY` in the secrets folder,
+   built into the debug app; format in `UpdateBlob.kt`, unit-tested).
+2. Upload that file to any HTTPS location the phones can reach. It reveals
+   nothing without the key, so a public link is acceptable.
+3. `tools/publish-update.py announce --url URL`: an FCM message of type
+   `update` (version, URL, authentication tag) to both topics of the pairing
+   code.
+4. Each phone with an older version downloads the file in the background
+   (WorkManager, needs a network), verifies the tag against the announced
+   one, checks package name and version of the APK inside, and installs it
+   with PackageInstaller. Not while a call, fall check or alarm screen is
+   open: it waits and retries.
+
+Android asks once: the first self-update after an install by adb, Drive or
+a file manager needs one tap on „Installieren" (a notification or the
+installer screen); after that the app is its own installer of record and
+updates without asking (Android 12+). The checklist line „Updates
+installieren erlaubt" must be green (Settings → install unknown apps).
+
 ## Test matrix
 
 Run each test at least three times. Record on the callee: did the call

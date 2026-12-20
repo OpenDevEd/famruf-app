@@ -33,6 +33,7 @@ class FallCheckActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Updater.busy.incrementAndGet()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         binding = ActivityAlertBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -111,6 +112,7 @@ class FallCheckActivity : AppCompatActivity() {
     override fun onDestroy() {
         stopSound()
         if (!done) DiagLog.w("Fall check screen closed without an answer")
+        Updater.busy.decrementAndGet()
         super.onDestroy()
     }
 }

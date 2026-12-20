@@ -162,8 +162,8 @@ def fcm_access_token(sa: dict) -> str:
     return json.loads(body)["access_token"]
 
 
-def send(sa: dict, topic: str, data: dict) -> None:
-    msg = {"message": {"topic": topic, "data": data, "android": {"priority": "HIGH", "ttl": "30s"}}}
+def send(sa: dict, topic: str, data: dict, ttl: str = "30s") -> None:
+    msg = {"message": {"topic": topic, "data": data, "android": {"priority": "HIGH", "ttl": ttl}}}
     code, body = post(f"https://fcm.googleapis.com/v1/projects/{sa['project_id']}/messages:send",
                       json.dumps(msg).encode(),
                       {"Authorization": "Bearer " + fcm_access_token(sa), "Content-Type": "application/json"})
