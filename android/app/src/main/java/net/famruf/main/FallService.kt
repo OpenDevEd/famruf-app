@@ -10,6 +10,11 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
@@ -79,19 +84,52 @@ class FallService : Service(), SensorEventListener {
         return START_STICKY
     }
 
-    private fun startInForeground() {
+    private fun notification(text: String = getString(R.string.fall_active_text)): Notification {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val n: Notification = NotificationCompat.Builder(this, FallAlarm.CHANNEL_SERVICE)
+        return NotificationCompat.Builder(this, FallAlarm.CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_call)
             .setContentTitle(getString(R.string.fall_active))
-            .setContentText(getString(R.string.fall_active_text))
+            .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOnlyAlertOnce(true)
             .build()
+    }
+
+    private fun status(text: String) {
+        runCatching {
+            getSystemService(android.app.NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
+        }
+    }
+
+    /**
+     * Immediate feedback for each stage (testing, step 0b): tones on the alarm
+     * stream (heard in silent mode) and a short vibration.
+     */
+    private fun feedback(tone: Int, ms: Int, repeat: Int, vibrateMs: Long) {
+        handler.post {
+            runCatching {
+                val tg = ToneGenerator(AudioManager.STREAM_ALARM, 80)
+                repeat(repeat) { i ->
+                    handler.postDelayed({ tg.startTone(tone, ms) }, i * (ms + 120L))
+                }
+                handler.postDelayed({ tg.release() }, repeat * (ms + 120L) + 200)
+            }
+            if (vibrateMs > 0) runCatching {
+                val v: Vibrator = if (Build.VERSION.SDK_INT >= 31)
+                    getSystemService(VibratorManager::class.java).defaultVibrator
+                else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
+                v.vibrate(VibrationEffect.createOneShot(vibrateMs, VibrationEffect.DEFAULT_AMPLITUDE))
+            }
+        }
+    }
+
+    private fun startInForeground() {
+        val n = notification()
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
         } else {
@@ -142,13 +180,22 @@ class FallService : Service(), SensorEventListener {
         when (e) {
             is FallDetector.Event.FreeFall ->
                 DiagLog.i("Fall stage 1: free fall ${e.durationMs} ms (min %.2f g)".format(e.minG))
-            is FallDetector.Event.Impact ->
+            is FallDetector.Event.Impact -> {
                 DiagLog.i("Fall stage 2: impact %.1f g".format(e.peakG))
-            is FallDetector.Event.NoImpact ->
+                feedback(ToneGenerator.TONE_PROP_BEEP2, 150, 2, 300)
+                status("Aufprall erkannt (%.1f g) – liegt das Telefon still?".format(e.peakG))
+            }
+            is FallDetector.Event.NoImpact -> {
                 DiagLog.i("Fall check: free fall without impact")
-            is FallDetector.Event.Moved ->
+                feedback(ToneGenerator.TONE_PROP_BEEP, 80, 1, 0)
+            }
+            is FallDetector.Event.Moved -> {
                 DiagLog.i("Fall check: movement after impact (sd %.2f g, max %.2f g): not a fall".format(e.sdG, e.maxDevG))
+                feedback(ToneGenerator.TONE_PROP_NACK, 300, 1, 0)
+                status("Bewegung nach dem Aufprall: kein Sturz")
+            }
             is FallDetector.Event.Fall -> {
+                status(getString(R.string.fall_active_text))
                 DiagLog.w("FALL DETECTED: free fall ${e.freeFallMs} ms, min %.2f g, impact %.1f g, still sd %.3f g"
                     .format(e.minG, e.peakG, e.sdG))
                 FallAlarm.askPerson(this, "fall")
