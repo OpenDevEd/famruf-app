@@ -69,7 +69,7 @@ All output goes to `build/` in the repository root (see the README). If
 On **both**: install the APK, open „Familie", enter the **same pairing
 code** and press „Speichern".
 
-**Caller:** choose „Anrufer"; allow the microphone.
+**Caller:** choose „Familie"; allow the microphone.
 
 **Callee:** choose „Omatelefon" and work through the
 checklist until every line is green (each red line has an „Ändern" button):
@@ -128,7 +128,7 @@ stream (sounds in silent mode).
 message of type `alarm` to the topic `step0-<code>-b` and joins a new call
 room with the microphone open.
 
-**On B's phone** (role „Anrufer", which now listens on `step0-<code>-b`):
+**On B's phone** (role „Familie", which now listens on `step0-<code>-b`):
 the alarm screen comes up over the lock screen and plays the phone's own
 ringtone (decided 20 Dec: no siren; `res/raw/siren.wav` from
 `tools/make-siren.py` stays available but unused) alternating with the

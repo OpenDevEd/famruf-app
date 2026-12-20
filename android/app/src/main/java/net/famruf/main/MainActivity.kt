@@ -141,7 +141,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun placeCall() {
         if (Config.role(this) != Config.Role.CALLER) {
-            toast("Dieses Telefon ist nicht als Anrufer eingestellt")
+            toast("Dieses Telefon ist nicht als Familie eingestellt")
             return
         }
         if (!granted(Manifest.permission.RECORD_AUDIO)) {

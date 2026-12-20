@@ -40,7 +40,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
-                android:text="Anrufer" />
+                android:text="Familie" />
         </RadioGroup>
 
         <LinearLayout
@@ -108,7 +108,7 @@
                 android:id="@+id/fallInfo"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Erkennt einen möglichen Sturz, wenn das Telefon getragen wird. Fragt zuerst „Alles in Ordnung?“ (30 s); ohne Antwort wird das Telefon mit der Rolle „Anrufer“ alarmiert und ein Gespräch aufgebaut. Bewegungsdaten bleiben auf dem Telefon."
+                android:text="Erkennt einen möglichen Sturz, wenn das Telefon getragen wird. Fragt zuerst „Bist du okay?“ (30 s); ohne Antwort wird die Familie alarmiert und ein Gespräch aufgebaut. Bewegungsdaten bleiben auf dem Telefon."
                 android:textSize="13sp" />
             <Button
                 android:id="@+id/fallSimulate"

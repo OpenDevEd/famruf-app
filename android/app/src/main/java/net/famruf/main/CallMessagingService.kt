@@ -23,7 +23,7 @@ class CallMessagingService : FirebaseMessagingService() {
         }
         if (data["type"] == "alarm") {
             if (Config.role(this) != Config.Role.CALLER) {
-                DiagLog.w("Alarm ignored: this phone is not set up as the family phone (Anrufer)")
+                DiagLog.w("Alarm ignored: this phone is not set up as a family phone (Familie)")
                 return
             }
             val room = data["room"] ?: return
