@@ -41,7 +41,8 @@ class Announcer(private val ctx: Context) {
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
-    suspend fun announce(text: String, ringMs: Long = RING_MS) {
+    /** [sound]: a raw resource to ring with instead of the phone's ringtone (e.g. R.raw.siren). */
+    suspend fun announce(text: String, ringMs: Long = RING_MS, sound: Int? = null) {
         val am = ctx.getSystemService(AudioManager::class.java)
         val ringer = when (am.ringerMode) {
             AudioManager.RINGER_MODE_SILENT -> "silent"
@@ -55,7 +56,7 @@ class Announcer(private val ctx: Context) {
         DiagLog.i("Announcement: ringer=$ringer alarmVolume=$saved/$max (raised to max)")
         try {
             vibrate()
-            ring(ringMs)
+            ring(ringMs, sound)
             speak(text)
         } finally {
             runCatching { am.setStreamVolume(AudioManager.STREAM_ALARM, saved, 0) }
@@ -89,8 +90,9 @@ class Announcer(private val ctx: Context) {
     }
 
     /** The phone's ringtone on the alarm stream for RING_MS; a beep if there is none. */
-    private suspend fun ring(ringMs: Long) {
-        val uri = RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_RINGTONE)
+    private suspend fun ring(ringMs: Long, sound: Int?) {
+        val uri = sound?.let { android.net.Uri.parse("android.resource://${ctx.packageName}/$it") }
+            ?: RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_RINGTONE)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         val mp = runCatching {
             MediaPlayer().apply {
