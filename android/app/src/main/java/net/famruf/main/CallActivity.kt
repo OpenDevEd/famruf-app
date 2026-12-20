@@ -32,13 +32,26 @@ class CallActivity : AppCompatActivity() {
         private const val EXTRA_ROOM = "room"
         private const val EXTRA_CALLER = "caller"
         private const val EXTRA_FROM = "from"
+        private const val EXTRA_TITLE = "title"
+        private const val EXTRA_ANNOUNCE = "announce"
+        private const val EXTRA_TIMEOUT = "timeout"
         private const val RING_TIMEOUT_MS = 45_000L
 
-        fun intent(ctx: Context, room: String, caller: Boolean, from: String = "") =
+        /**
+         * [announce]: play the announcement before opening the microphone
+         * (default: on the callee, which connects untouched).
+         */
+        fun intent(
+            ctx: Context, room: String, caller: Boolean, from: String = "",
+            title: String? = null, announce: Boolean = !caller, timeoutMs: Long = RING_TIMEOUT_MS,
+        ) =
             Intent(ctx, CallActivity::class.java)
                 .putExtra(EXTRA_ROOM, room)
                 .putExtra(EXTRA_CALLER, caller)
                 .putExtra(EXTRA_FROM, from)
+                .putExtra(EXTRA_TITLE, title)
+                .putExtra(EXTRA_ANNOUNCE, announce)
+                .putExtra(EXTRA_TIMEOUT, timeoutMs)
     }
 
     private lateinit var binding: ActivityCallBinding
@@ -51,6 +64,7 @@ class CallActivity : AppCompatActivity() {
     private var finished = false
     private var micProblem: String? = null
     private var announcer: Announcer? = null
+    private var ringTimeoutMs = RING_TIMEOUT_MS
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,13 +78,15 @@ class CallActivity : AppCompatActivity() {
         startedAt = SystemClock.elapsedRealtime()
         CallNotifier.cancel(this)
 
-        binding.title.text = if (isCaller) "Anruf" else getString(R.string.incoming_call)
+        ringTimeoutMs = intent.getLongExtra(EXTRA_TIMEOUT, RING_TIMEOUT_MS)
+        binding.title.text = intent.getStringExtra(EXTRA_TITLE)
+            ?: if (isCaller) "Anruf" else getString(R.string.incoming_call)
         binding.hangUp.setOnClickListener {
             DiagLog.i("Hang-up pressed")
             endCall("hung up here")
         }
         DiagLog.i("Call screen opened: role=${if (isCaller) "caller" else "callee"} room=$roomName")
-        if (!isCaller) announcer = Announcer(this)
+        if (intent.getBooleanExtra(EXTRA_ANNOUNCE, !isCaller)) announcer = Announcer(this)
         startTimer()
         connect()
     }
@@ -171,9 +187,9 @@ class CallActivity : AppCompatActivity() {
 
     private fun waitForOtherSide() {
         lifecycleScope.launch {
-            delay(RING_TIMEOUT_MS)
+            delay(ringTimeoutMs)
             if (connectedAt == 0L && !finished) {
-                DiagLog.w("No answer within ${RING_TIMEOUT_MS / 1000} s")
+                DiagLog.w("No answer within ${ringTimeoutMs / 1000} s")
                 status("Keine Antwort")
                 delay(3000)
                 endCall("no answer")

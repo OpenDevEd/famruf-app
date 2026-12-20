@@ -41,7 +41,7 @@ class Announcer(private val ctx: Context) {
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
-    suspend fun announce(text: String) {
+    suspend fun announce(text: String, ringMs: Long = RING_MS) {
         val am = ctx.getSystemService(AudioManager::class.java)
         val ringer = when (am.ringerMode) {
             AudioManager.RINGER_MODE_SILENT -> "silent"
@@ -55,7 +55,7 @@ class Announcer(private val ctx: Context) {
         DiagLog.i("Announcement: ringer=$ringer alarmVolume=$saved/$max (raised to max)")
         try {
             vibrate()
-            ring()
+            ring(ringMs)
             speak(text)
         } finally {
             runCatching { am.setStreamVolume(AudioManager.STREAM_ALARM, saved, 0) }
@@ -63,14 +63,23 @@ class Announcer(private val ctx: Context) {
         }
     }
 
-    fun release() {
-        runCatching { tts.stop(); tts.shutdown() }
+    /** Stop speech and vibration at once (the coroutine running announce() is cancelled separately). */
+    fun stop() {
+        runCatching { tts.stop() }
+        runCatching { vibrator().cancel() }
     }
 
+    fun release() {
+        stop()
+        runCatching { tts.shutdown() }
+    }
+
+    private fun vibrator(): Vibrator = if (Build.VERSION.SDK_INT >= 31)
+        ctx.getSystemService(VibratorManager::class.java).defaultVibrator
+    else @Suppress("DEPRECATION") ctx.getSystemService(Vibrator::class.java)
+
     private fun vibrate() {
-        val v: Vibrator = if (Build.VERSION.SDK_INT >= 31)
-            ctx.getSystemService(VibratorManager::class.java).defaultVibrator
-        else @Suppress("DEPRECATION") ctx.getSystemService(Vibrator::class.java)
+        val v = vibrator()
         val effect = VibrationEffect.createWaveform(longArrayOf(0, 800, 400, 800, 400, 800, 400), -1)
         runCatching {
             if (Build.VERSION.SDK_INT >= 33)
@@ -80,7 +89,7 @@ class Announcer(private val ctx: Context) {
     }
 
     /** The phone's ringtone on the alarm stream for RING_MS; a beep if there is none. */
-    private suspend fun ring() {
+    private suspend fun ring(ringMs: Long) {
         val uri = RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_RINGTONE)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         val mp = runCatching {
@@ -96,7 +105,7 @@ class Announcer(private val ctx: Context) {
         }.onFailure { DiagLog.w("Ringtone failed (${it.message}); beeping instead") }.getOrNull()
         if (mp == null) { chime(); return }
         try {
-            delay(RING_MS)
+            delay(ringMs)
         } finally {
             runCatching { mp.stop(); mp.release() }
         }
@@ -132,6 +141,10 @@ class Announcer(private val ctx: Context) {
             override fun onError(id: String?) { done.complete(Unit) }
         })
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "announce")
-        if (withTimeoutOrNull(6000) { done.await() } == null) DiagLog.w("Speech did not finish in 6 s")
+        try {
+            if (withTimeoutOrNull(8000) { done.await() } == null) DiagLog.w("Speech did not finish in 8 s")
+        } finally {
+            if (!done.isCompleted) runCatching { tts.stop() }
+        }
     }
 }

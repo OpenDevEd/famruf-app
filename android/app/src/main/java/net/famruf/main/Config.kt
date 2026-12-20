@@ -22,6 +22,7 @@ object Config {
     private const val PREFS = "famruf"
     private const val KEY_ROLE = "role"
     private const val KEY_PAIRING = "pairing"
+    private const val KEY_FALL = "fall_detection"
     const val DEFAULT_PAIRING = "test"
 
     fun role(ctx: Context): Role =
@@ -37,6 +38,14 @@ object Config {
     /** FCM topic the callee listens on; allowed characters [a-zA-Z0-9-_.~%]. */
     fun topic(ctx: Context): String =
         "step0-" + pairing(ctx).replace(Regex("[^a-zA-Z0-9_.~-]"), "_")
+
+    /** Topic B's phone (role CALLER) listens on for alarms from A's phone. */
+    fun alarmTopic(ctx: Context): String = topic(ctx) + "-b"
+
+    /** Fall detection on A's phone: off until switched on (consent). */
+    fun fallDetection(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_FALL, false)
+
+    fun setFallDetection(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_FALL, on).apply()
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

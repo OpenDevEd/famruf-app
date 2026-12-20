@@ -6,4 +6,14 @@
     <string name="connecting">Verbinde …</string>
     <string name="hang_up">Auflegen</string>
     <string name="call">Anrufen</string>
+    <string name="channel_fall_service">Sturzerkennung (Hinweis)</string>
+    <string name="channel_alarm">Alarm</string>
+    <string name="fall_active">Sturzerkennung aktiv</string>
+    <string name="fall_active_text">Tippen, um sie in der App auszuschalten</string>
+    <string name="fall_question">Alles in Ordnung?</string>
+    <string name="fall_ok">Mir geht es gut</string>
+    <string name="fall_help">Hilfe rufen</string>
+    <string name="alarm_title">Alarm</string>
+    <string name="alarm_accept">Annehmen</string>
+    <string name="alarm_silence">Stumm</string>
 </resources>

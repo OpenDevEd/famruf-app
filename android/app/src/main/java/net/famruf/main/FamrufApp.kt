@@ -10,6 +10,7 @@ class FamrufApp : Application() {
         DiagLog.init(this)
         initFirebase()
         CallNotifier.createChannel(this)
+        FallAlarm.createChannels(this)
     }
 
     /**

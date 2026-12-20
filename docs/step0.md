@@ -105,6 +105,58 @@ Use the pairing code set on the phone (`--code`, default `test`). The
 browser end runs on LiveKit's hosted Meet page; the link carries a room
 token valid for one hour.
 
+## Step 0b: fall detection prototype
+
+From version 0.0.5. The callee is A's phone, the caller is B's phone; both
+need the same pairing code and this version.
+
+**On A's phone** (role „Empfänger"), the switch „Sturzerkennung" starts a
+foreground service (type `health`, permanent notification „Sturzerkennung
+aktiv") that reads the accelerometer at 50 Hz and looks for three stages
+(`FallDetector.kt`, unit tests in `app/src/test`):
+
+1. free fall: below 0.6 g for at least 100 ms;
+2. impact: above 2.5 g within 1 s;
+3. after 1.5 s settling, 5 s lying still (standard deviation below 0.1 g,
+   no sample more than 0.4 g from 1 g). Movement in this window means
+   somebody is moving: no fall.
+
+Then the screen comes on with „Alles in Ordnung?", a 30 s countdown, the
+ringtone, vibration and speech on the alarm stream (sounds in silent mode).
+„Mir geht es gut" cancels. No answer, or „Hilfe rufen", sends an FCM
+message of type `alarm` to the topic `step0-<code>-b` and joins a new call
+room with the microphone open.
+
+**On B's phone** (role „Anrufer", which now listens on `step0-<code>-b`):
+the alarm screen comes up over the lock screen and rings at full volume
+with vibration, also in silent mode, until „Annehmen" (joins the call) or
+„Stumm"; it stops by itself after 5 minutes.
+
+The detector uses the wake-up accelerometer with batching where the phone
+has one, otherwise a partial wake lock (more battery). Every 30 minutes the
+log gets battery level, samples received and the longest gap between
+samples; a gap over a second means samples were lost while the phone slept.
+Fall detection restarts after a reboot or an app update.
+
+Raw sensor data never leaves the phone; only the alarm does.
+
+### Tests
+
+| # | Test | Expect |
+|---|---|---|
+| F1 | „Sturz simulieren (Test)" on A | Question, countdown, sound in silent mode; „Mir geht es gut" ends it; log „no alarm" |
+| F2 | F1 without answering | After 30 s B's phone rings as alarm (silent mode too); „Annehmen" connects both |
+| F3 | Drop A's phone from about 1 m onto a bed, leave it | Stages 1–3 in the log, then the question |
+| F4 | As F3, pick it up within 5 s | „movement after impact: not a fall" |
+| F5 | Phone in a trouser pocket: walk, sit down hard, climb stairs | No fall (stage lines in the log show how close it came) |
+| F6 | Simulated fall onto a mattress with the phone in a pocket (carefully) | Question appears |
+| F7 | Overnight with fall detection on, screen off | Battery use per hour; longest gap below 1 s |
+| F8 | Reboot A's phone | „Restarting fall detection" in the log |
+
+Known limits: it only works while the phone is carried; a dropped phone
+looks like a fall (hence the question); thresholds are first guesses to be
+tuned from F3–F6.
+
 ## Test matrix
 
 Run each test at least three times. Record on the callee: did the call

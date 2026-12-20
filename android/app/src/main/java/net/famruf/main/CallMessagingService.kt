@@ -17,6 +17,15 @@ class CallMessagingService : FirebaseMessagingService() {
         DiagLog.i("FCM received: type=${data["type"]} room=${data["room"]} " +
             "priority=${message.priority}/${message.originalPriority} ($delay)")
 
+        if (data["type"] == "alarm") {
+            if (Config.role(this) != Config.Role.CALLER) {
+                DiagLog.w("Alarm ignored: this phone is not set up as the family phone (Anrufer)")
+                return
+            }
+            val room = data["room"] ?: return
+            FallAlarm.showAlarm(this, room, data["reason"] ?: "?", data["caller"] ?: "?")
+            return
+        }
         if (Config.role(this) != Config.Role.CALLEE) {
             DiagLog.w("Ignored: this phone is not set up as the callee")
             return

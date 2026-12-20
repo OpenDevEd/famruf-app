@@ -63,18 +63,35 @@ class MainActivity : AppCompatActivity() {
         }
         binding.savePairing.setOnClickListener {
             val code = binding.pairing.text.toString().trim().ifEmpty { Config.DEFAULT_PAIRING }
-            val oldTopic = Config.topic(this)
+            val oldTopics = listOf(Config.topic(this), Config.alarmTopic(this))
             Config.setPairing(this, code)
-            if (Config.firebaseConfigured) FirebaseMessaging.getInstance().unsubscribeFromTopic(oldTopic)
+            if (Config.firebaseConfigured) oldTopics.forEach { FirebaseMessaging.getInstance().unsubscribeFromTopic(it) }
             DiagLog.i("Pairing code saved; topic ${Config.topic(this)}")
             subscribe()
             refresh()
         }
         binding.callButton.setOnClickListener { placeCall() }
+        binding.fallSwitch.isChecked = Config.fallDetection(this)
+        binding.fallSwitch.setOnCheckedChangeListener { _, on -> setFallDetection(on) }
+        binding.fallSimulate.setOnClickListener {
+            DiagLog.i("Fall simulated by hand")
+            FallAlarm.askPerson(this, "simulated")
+        }
         binding.selfTest.setOnClickListener { selfTest() }
         binding.clearLog.setOnClickListener { DiagLog.clear() }
 
         subscribe()
+        if (Config.role(this) == Config.Role.CALLEE && Config.fallDetection(this) && !FallService.running) {
+            FallService.start(this)
+        }
+    }
+
+    private fun setFallDetection(on: Boolean) {
+        if (on == Config.fallDetection(this) && on == FallService.running) return
+        Config.setFallDetection(this, on)
+        DiagLog.i("Fall detection switched ${if (on) "on" else "off"} by hand")
+        if (on) FallService.start(this) else FallService.stop(this)
+        binding.root.postDelayed({ refresh() }, 500)
     }
 
     override fun onResume() {
@@ -88,18 +105,23 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
-    /** The callee listens on its pairing topic; the caller does not. */
+    /**
+     * The callee listens on its pairing topic (calls); the caller, as B's
+     * phone, listens on the alarm topic (alarms from A's phone).
+     */
     private fun subscribe() {
         if (!Config.firebaseConfigured) return
-        val topic = Config.topic(this)
         val fm = FirebaseMessaging.getInstance()
-        if (Config.role(this) == Config.Role.CALLEE) {
-            fm.subscribeToTopic(topic)
-                .addOnSuccessListener { DiagLog.i("Subscribed to $topic") }
-                .addOnFailureListener { DiagLog.e("Subscribe to $topic failed", it) }
-        } else {
-            fm.unsubscribeFromTopic(topic)
+        val callee = Config.role(this) == Config.Role.CALLEE
+        val (listen, ignore) = if (callee) Config.topic(this) to Config.alarmTopic(this)
+            else Config.alarmTopic(this) to Config.topic(this)
+        if (Config.role(this) != Config.Role.NONE) {
+            fm.subscribeToTopic(listen)
+                .addOnSuccessListener { DiagLog.i("Subscribed to $listen") }
+                .addOnFailureListener { DiagLog.e("Subscribe to $listen failed", it) }
         }
+        fm.unsubscribeFromTopic(ignore)
+        if (!callee && Config.fallDetection(this)) setFallDetection(false)
     }
 
     /** Ask for the permissions every role needs, as soon as a role is chosen. */
@@ -194,26 +216,32 @@ class MainActivity : AppCompatActivity() {
                 requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 3)
             }
         }
+        list += Check(
+            "Vollbild-Benachrichtigung erlaubt",
+            Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()
+        ) {
+            if (Build.VERSION.SDK_INT >= 34) startSettings(
+                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))
+            )
+        }
         if (callee) {
-            list += Check(
-                "Vollbild-Benachrichtigung erlaubt",
-                Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()
-            ) {
-                if (Build.VERSION.SDK_INT >= 34) startSettings(
-                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))
-                )
-            }
             list += Check("Anrufkanal laut (Wichtigkeit hoch)",
                 (nm.getNotificationChannel(CallNotifier.CHANNEL_ID)?.importance ?: 0) >= NotificationManager.IMPORTANCE_HIGH
             ) { openAppNotificationSettings() }
-            list += Check("Über anderen Apps einblenden (optional)", Settings.canDrawOverlays(this)) {
-                startSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            }
-            list += Check("Akku-Optimierung aus", pm.isIgnoringBatteryOptimizations(packageName)) {
-                @SuppressLint("BatteryLife")
-                val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
-                startSettings(i)
-            }
+        }
+        list += Check("Alarmkanal (Wichtigkeit hoch)",
+            (nm.getNotificationChannel(FallAlarm.CHANNEL_ALERT)?.importance ?: 0) >= NotificationManager.IMPORTANCE_HIGH
+        ) { openAppNotificationSettings() }
+        list += Check("Über anderen Apps einblenden (optional)", Settings.canDrawOverlays(this)) {
+            startSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }
+        list += Check("Akku-Optimierung aus", pm.isIgnoringBatteryOptimizations(packageName)) {
+            @SuppressLint("BatteryLife")
+            val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+            startSettings(i)
+        }
+        if (callee && Config.fallDetection(this)) {
+            list += Check("Sturzerkennung läuft", FallService.running) { FallService.start(this) }
         }
         return list
     }
@@ -223,6 +251,8 @@ class MainActivity : AppCompatActivity() {
         binding.callButton.isEnabled = Config.role(this) == Config.Role.CALLER
         binding.callButton.alpha = if (binding.callButton.isEnabled) 1f else 0.4f
         binding.callButton.text = if (callee) "Wartet auf Anrufe" else getString(R.string.call)
+        binding.fallBox.visibility = if (callee) android.view.View.VISIBLE else android.view.View.GONE
+        if (binding.fallSwitch.isChecked != Config.fallDetection(this)) binding.fallSwitch.isChecked = Config.fallDetection(this)
 
         val box = binding.checklist
         box.removeAllViews()

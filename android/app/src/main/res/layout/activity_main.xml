@@ -72,6 +72,32 @@
             android:textColor="#FFFFFF"
             android:textSize="28sp" />
 
+        <!-- Fall detection (step 0b), shown on the callee only -->
+        <LinearLayout
+            android:id="@+id/fallBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical">
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/fallSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Sturzerkennung"
+                android:textSize="18sp" />
+            <TextView
+                android:id="@+id/fallInfo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Erkennt einen möglichen Sturz, wenn das Telefon getragen wird. Fragt zuerst „Alles in Ordnung?“ (30 s); ohne Antwort wird das Telefon mit der Rolle „Anrufer“ alarmiert und ein Gespräch aufgebaut. Bewegungsdaten bleiben auf dem Telefon."
+                android:textSize="13sp" />
+            <Button
+                android:id="@+id/fallSimulate"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Sturz simulieren (Test)" />
+        </LinearLayout>
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
