@@ -71,7 +71,7 @@ class AlarmActivity : AppCompatActivity() {
 
         val a = Announcer(this).also { announcer = it }
         loop = lifecycleScope.launch {
-            while (isActive) a.announce(sentence, 6000, R.raw.siren)
+            while (isActive) a.announce(sentence, 6000)
         }
         lifecycleScope.launch {
             delay(RING_LIMIT_MS)
