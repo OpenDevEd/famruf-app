@@ -23,7 +23,7 @@ class CallMessagingService : FirebaseMessagingService() {
                 return
             }
             val room = data["room"] ?: return
-            FallAlarm.showAlarm(this, room, data["reason"] ?: "?", data["caller"] ?: "?")
+            FallAlarm.showAlarm(this, room, data["reason"] ?: "?", data["caller"] ?: "?", data["name"] ?: "")
             return
         }
         if (Config.role(this) != Config.Role.CALLEE) {

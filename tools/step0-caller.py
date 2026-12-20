@@ -182,6 +182,7 @@ def main() -> None:
     ap.add_argument("--ping", action="store_true", help="send a self-test ping instead of a call")
     ap.add_argument("--alarm", type=int, metavar="SECONDS",
                     help="simulate a fallen phone: alarm to all callers, report who joins")
+    ap.add_argument("--name", default="", help="with --alarm: name spoken on the phones (default: none, „Jemand“)")
     ap.add_argument("--watch", type=int, metavar="SECONDS",
                     help="unattended: no link; wait up to SECONDS for the phone to join, then close the room")
     a = ap.parse_args()
@@ -201,7 +202,8 @@ def main() -> None:
         print(f"Room: {room}")
         sent = time.time()
         send(sa, topic + "-b", {"type": "alarm", "reason": "simulated", "room": room,
-                                "caller": "Test (Sitzung)", "sent": str(int(sent * 1000))})
+                                "caller": "Test (Sitzung)", "name": a.name,
+                                "sent": str(int(sent * 1000))})
         sys.exit(watch_group(lk, room, sent, a.alarm))
     if a.watch:
         print(f"Room: {room}")

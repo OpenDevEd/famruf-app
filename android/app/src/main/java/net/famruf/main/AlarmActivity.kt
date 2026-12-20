@@ -23,9 +23,17 @@ class AlarmActivity : AppCompatActivity() {
     companion object {
         private const val RING_LIMIT_MS = 5 * 60_000L
 
-        fun intent(ctx: Context, room: String, reason: String, from: String) =
+        fun intent(ctx: Context, room: String, reason: String, from: String, name: String) =
             Intent(ctx, AlarmActivity::class.java)
                 .putExtra("room", room).putExtra("reason", reason).putExtra("from", from)
+                .putExtra("name", name)
+
+        /** What the voice says: „Notfallanruf! Oma ist gestürzt.“ */
+        fun spoken(reason: String, name: String): String {
+            val who = name.trim().ifEmpty { "Jemand" }
+            val what = if (reason == "fall" || reason == "simulated") "$who ist gestürzt." else "$who braucht Hilfe."
+            return (if (reason == "simulated") "Test. " else "") + "Notfallanruf! " + what
+        }
 
         fun reasonText(reason: String) = when (reason) {
             "fall" -> "Möglicher Sturz, keine Antwort"
@@ -48,11 +56,13 @@ class AlarmActivity : AppCompatActivity() {
         room = intent.getStringExtra("room") ?: run { finish(); return }
         val reason = intent.getStringExtra("reason") ?: "?"
         val from = intent.getStringExtra("from") ?: "?"
+        val name = intent.getStringExtra("name") ?: ""
+        val sentence = spoken(reason, name)
         receivedAt = SystemClock.elapsedRealtime()
         FallAlarm.cancelNotifications(this)
 
         binding.title.text = getString(R.string.alarm_title)
-        binding.text.text = "${reasonText(reason)}\n($from)"
+        binding.text.text = "$sentence\n(${reasonText(reason)}, $from)"
         binding.primary.text = getString(R.string.alarm_accept)
         binding.secondary.text = getString(R.string.alarm_silence)
         binding.primary.setOnClickListener { accept() }
@@ -61,7 +71,7 @@ class AlarmActivity : AppCompatActivity() {
 
         val a = Announcer(this).also { announcer = it }
         loop = lifecycleScope.launch {
-            while (isActive) a.announce("Notfallanruf!", 6000, R.raw.siren)
+            while (isActive) a.announce(sentence, 6000, R.raw.siren)
         }
         lifecycleScope.launch {
             delay(RING_LIMIT_MS)

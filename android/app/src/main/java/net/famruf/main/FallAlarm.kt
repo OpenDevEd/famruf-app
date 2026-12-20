@@ -59,6 +59,7 @@ object FallAlarm {
             "reason" to reason,
             "room" to room,
             "caller" to Build.MODEL,
+            "name" to Config.name(ctx),
             "sent" to System.currentTimeMillis().toString(),
         ))
         DiagLog.i("Alarm sent to ${Config.alarmTopic(ctx)} (reason=$reason, room=$room)")
@@ -66,10 +67,10 @@ object FallAlarm {
     }
 
     /** B's phone: an alarm arrived. */
-    fun showAlarm(ctx: Context, room: String, reason: String, from: String) {
+    fun showAlarm(ctx: Context, room: String, reason: String, from: String, name: String) {
         wakeBriefly(ctx)
-        val intent = AlarmActivity.intent(ctx, room, reason, from)
-        bringUp(ctx, intent, ID_ALARM, ctx.getString(R.string.alarm_title), AlarmActivity.reasonText(reason))
+        val intent = AlarmActivity.intent(ctx, room, reason, from, name)
+        bringUp(ctx, intent, ID_ALARM, ctx.getString(R.string.alarm_title), AlarmActivity.spoken(reason, name))
     }
 
     fun cancelNotifications(ctx: Context) {

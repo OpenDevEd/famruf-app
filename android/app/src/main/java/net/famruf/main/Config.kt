@@ -23,6 +23,7 @@ object Config {
     private const val KEY_ROLE = "role"
     private const val KEY_PAIRING = "pairing"
     private const val KEY_FALL = "fall_detection"
+    private const val KEY_NAME = "name"
     const val DEFAULT_PAIRING = "test"
 
     fun role(ctx: Context): Role =
@@ -46,6 +47,11 @@ object Config {
     fun fallDetection(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_FALL, false)
 
     fun setFallDetection(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_FALL, on).apply()
+
+    /** Name of the person who carries this phone, spoken in alarms („Oma ist gestürzt“). Empty: unnamed. */
+    fun name(ctx: Context): String = prefs(ctx).getString(KEY_NAME, "")!!
+
+    fun setName(ctx: Context, name: String) = prefs(ctx).edit().putString(KEY_NAME, name).apply()
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

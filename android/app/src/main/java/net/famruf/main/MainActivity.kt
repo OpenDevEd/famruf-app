@@ -70,6 +70,12 @@ class MainActivity : AppCompatActivity() {
             subscribe()
             refresh()
         }
+        binding.personName.setText(Config.name(this))
+        binding.saveName.setOnClickListener {
+            Config.setName(this, binding.personName.text.toString().trim())
+            DiagLog.i("Name saved (${if (Config.name(this).isEmpty()) "empty" else "set"})")
+            toast("Gespeichert")
+        }
         binding.callButton.setOnClickListener { placeCall() }
         binding.fallSwitch.isChecked = Config.fallDetection(this)
         binding.fallSwitch.setOnCheckedChangeListener { _, on -> setFallDetection(on) }
