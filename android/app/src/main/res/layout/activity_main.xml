@@ -34,7 +34,7 @@
                 android:id="@+id/roleCallee"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Empfänger (Pflegetelefon)" />
+                android:text="Omatelefon" />
             <RadioButton
                 android:id="@+id/roleCaller"
                 android:layout_width="wrap_content"

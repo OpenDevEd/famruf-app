@@ -71,7 +71,7 @@ code** and press „Speichern".
 
 **Caller:** choose „Anrufer"; allow the microphone.
 
-**Callee:** choose „Empfänger (Pflegetelefon)" and work through the
+**Callee:** choose „Omatelefon" and work through the
 checklist until every line is green (each red line has an „Ändern" button):
 
 - microphone, notifications, Bluetooth;
@@ -110,7 +110,7 @@ token valid for one hour.
 From version 0.0.5. The callee is A's phone, the caller is B's phone; both
 need the same pairing code and this version.
 
-**On A's phone** (role „Empfänger"), the switch „Sturzerkennung" starts a
+**On A's phone** (role „Omatelefon"), the switch „Sturzerkennung" starts a
 foreground service (type `health`, permanent notification „Sturzerkennung
 aktiv") that reads the accelerometer at 50 Hz and looks for three stages
 (`FallDetector.kt`, unit tests in `app/src/test`):
