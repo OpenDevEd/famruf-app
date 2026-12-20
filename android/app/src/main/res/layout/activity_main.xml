@@ -91,6 +91,14 @@
             android:textColor="#FFFFFF"
             android:textSize="28sp" />
 
+        <!-- Family phones: the Omatelefon's last reported status -->
+        <TextView
+            android:id="@+id/omaStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textSize="15sp" />
+
         <!-- Fall detection (step 0b), shown on the callee only -->
         <LinearLayout
             android:id="@+id/fallBox"
@@ -143,6 +151,11 @@
                 android:text="Protokoll"
                 android:textSize="18sp"
                 android:textStyle="bold" />
+            <Button
+                android:id="@+id/checkUpdates"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Nach Updates suchen" />
             <Button
                 android:id="@+id/selfTest"
                 android:layout_width="wrap_content"

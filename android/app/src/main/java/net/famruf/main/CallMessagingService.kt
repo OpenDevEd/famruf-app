@@ -17,6 +17,18 @@ class CallMessagingService : FirebaseMessagingService() {
         DiagLog.i("FCM received: type=${data["type"]} room=${data["room"]} " +
             "priority=${message.priority}/${message.originalPriority} ($delay)")
 
+        if (data["type"] == "status") {
+            if (Config.role(this) == Config.Role.CALLER) PhoneStatus.store(this, data)
+            return
+        }
+        if (data["type"] == "status-request") {
+            if (Config.role(this) != Config.Role.CALLEE) return
+            DiagLog.i("Status requested by a family phone")
+            runCatching { FcmSender.send(Config.alarmTopic(this), PhoneStatus.own(this)) }
+                .onFailure { DiagLog.e("Status reply failed", it) }
+            runCatching { Updater.checkNow(this) }.onFailure { DiagLog.e("Update check failed", it) }
+            return
+        }
         if (data["type"] == "update") {
             Updater.onMessage(this, data)
             return

@@ -1,0 +1,59 @@
+package net.famruf.main
+
+import android.content.Context
+import android.os.BatteryManager
+import android.os.Build
+import android.text.format.DateUtils
+
+/**
+ * Status of the Omatelefon, asked for by a family phone („Nach Updates
+ * suchen“): app version, battery, fall detection. The Omatelefon answers on
+ * the family topic; every family phone stores and shows the last answer.
+ */
+object PhoneStatus {
+    private const val PREFS = "famruf"
+    private const val KEY = "oma_status"
+    private const val KEY_AT = "oma_status_at"
+
+    /** Omatelefon: what it reports about itself. */
+    fun own(ctx: Context): Map<String, String> {
+        val battery = ctx.getSystemService(BatteryManager::class.java)
+            .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val fall = when {
+            !Config.fallDetection(ctx) -> "aus"
+            FallService.running -> "an"
+            else -> "an (läuft nicht!)"
+        }
+        return mapOf(
+            "type" to "status",
+            "versionName" to BuildConfig.VERSION_NAME,
+            "versionCode" to BuildConfig.VERSION_CODE.toString(),
+            "battery" to battery.toString(),
+            "fall" to fall,
+            "model" to Build.MODEL,
+            "name" to Config.name(ctx),
+        )
+    }
+
+    /** Family phone: an answer arrived. */
+    fun store(ctx: Context, data: Map<String, String>) {
+        val line = buildString {
+            append(data["name"]?.takeIf { it.isNotBlank() } ?: "Omatelefon")
+            append(": Version ${data["versionName"]}")
+            append(" · Akku ${data["battery"]} %")
+            append(" · Sturzerkennung ${data["fall"]}")
+            append(" · ${data["model"]}")
+        }
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY, line).putLong(KEY_AT, System.currentTimeMillis()).apply()
+        DiagLog.i("Omatelefon status: ${data["versionName"]}, battery ${data["battery"]} %, fall ${data["fall"]}")
+    }
+
+    /** Family phone: the line to show, with its age. */
+    fun shown(ctx: Context): String {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val line = p.getString(KEY, null) ?: return "Omatelefon: noch keine Antwort (\u201eNach Updates suchen\u201c fragt es an)"
+        val at = p.getLong(KEY_AT, 0)
+        return "$line\n(" + DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) + ")"
+    }
+}

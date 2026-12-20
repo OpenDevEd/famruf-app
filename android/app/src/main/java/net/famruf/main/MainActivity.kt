@@ -84,6 +84,7 @@ class MainActivity : AppCompatActivity() {
             FallAlarm.askPerson(this, "simulated")
         }
         binding.selfTest.setOnClickListener { selfTest() }
+        binding.checkUpdates.setOnClickListener { checkUpdates() }
         binding.clearLog.setOnClickListener { DiagLog.clear() }
 
         subscribe()
@@ -172,6 +173,31 @@ class MainActivity : AppCompatActivity() {
                 DiagLog.e("Sending wake-up failed", e)
                 toast("Senden fehlgeschlagen: ${e.message}")
             }
+        }
+    }
+
+    /**
+     * Checks for a newer version of this app; on a family phone also asks the
+     * Omatelefon to report its status (version, battery, fall detection) and
+     * to check for updates itself.
+     */
+    private fun checkUpdates() {
+        lifecycleScope.launch {
+            val msg = withContext(Dispatchers.IO) {
+                runCatching { Updater.checkNow(this@MainActivity) }
+                    .getOrElse { DiagLog.e("Update check failed", it); "Fehler: ${it.message}" }
+            }
+            var text = msg
+            if (Config.role(this@MainActivity) == Config.Role.CALLER && Config.fcmSendConfigured) {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        FcmSender.send(Config.topic(this@MainActivity), mapOf(
+                            "type" to "status-request", "sent" to System.currentTimeMillis().toString()))
+                    }.onFailure { DiagLog.e("Status request failed", it) }.isSuccess
+                }
+                text += if (ok) "\nOmatelefon wird gefragt …" else "\nOmatelefon nicht erreichbar"
+            }
+            toast(text)
         }
     }
 
@@ -296,6 +322,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshLog() {
         binding.log.text = DiagLog.tail()
+        val family = Config.role(this) == Config.Role.CALLER
+        binding.omaStatus.visibility = if (family) android.view.View.VISIBLE else android.view.View.GONE
+        if (family) binding.omaStatus.text = PhoneStatus.shown(this)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

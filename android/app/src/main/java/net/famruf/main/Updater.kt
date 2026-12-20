@@ -65,6 +65,42 @@ object Updater {
         WorkManager.getInstance(ctx).enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, req)
     }
 
+    /**
+     * „Nach Updates suchen“: reads the public manifest (version, URL, tag of
+     * the encrypted file; tools/publish-update.py) and starts the download if
+     * it is newer. Blocking: call off the main thread. Returns a short German
+     * message for the screen.
+     */
+    fun checkNow(ctx: Context): String {
+        if (!configured || BuildConfig.UPDATE_MANIFEST_URL.isEmpty()) return "Updates nicht eingerichtet"
+        val text = fetchText(BuildConfig.UPDATE_MANIFEST_URL)
+        val j = org.json.JSONObject(text)
+        val vc = j.getInt("versionCode")
+        val vn = j.optString("versionName", "?")
+        if (vc <= BuildConfig.VERSION_CODE) {
+            DiagLog.i("Update check: $vn is the newest; this is ${BuildConfig.VERSION_NAME}")
+            return "Aktuell (${BuildConfig.VERSION_NAME})"
+        }
+        onMessage(ctx, mapOf("versionCode" to vc.toString(), "versionName" to vn,
+            "url" to j.getString("url"), "tag" to j.getString("tag")))
+        return "Neue Version $vn wird geladen"
+    }
+
+    private fun fetchText(url: String): String {
+        var u = java.net.URL(url)
+        repeat(5) {
+            val c = (u.openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 15_000; readTimeout = 15_000; instanceFollowRedirects = true
+            }
+            when (c.responseCode) {
+                in 300..399 -> { u = java.net.URL(u, c.getHeaderField("Location")); c.disconnect() }
+                200 -> return c.inputStream.bufferedReader().use { it.readText() }
+                else -> throw java.io.IOException("HTTP ${c.responseCode}")
+            }
+        }
+        throw java.io.IOException("too many redirects")
+    }
+
     fun canInstall(ctx: Context): Boolean = ctx.packageManager.canRequestPackageInstalls()
 
     fun installSettings(ctx: Context): Intent =

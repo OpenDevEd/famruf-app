@@ -73,8 +73,8 @@ android {
         applicationId = appPackage
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.0.14-step0b"
+        versionCode = 15
+        versionName = "0.0.15-step0b"
     }
 
     buildFeatures {
@@ -94,6 +94,7 @@ android {
             buildConfigField("String", "SA_CLIENT_EMAIL", lit(serviceAccount["client_email"] as? String))
             buildConfigField("String", "SA_PRIVATE_KEY", lit(serviceAccount["private_key"] as? String))
             buildConfigField("String", "UPDATE_KEY", lit(update["UPDATE_KEY"]))
+            buildConfigField("String", "UPDATE_MANIFEST_URL", lit(update["UPDATE_MANIFEST_URL"]))
         }
         release {
             isMinifyEnabled = false
@@ -101,6 +102,7 @@ android {
                 "LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET",
                 "FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID",
                 "FIREBASE_SENDER_ID", "SA_CLIENT_EMAIL", "SA_PRIVATE_KEY", "UPDATE_KEY",
+                "UPDATE_MANIFEST_URL",
             )) buildConfigField("String", name, lit(""))
         }
     }
