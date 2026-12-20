@@ -22,8 +22,10 @@ class FallDetectorTest {
         fun rest(ms: Long) = hold(ms) { 1.0 + 0.01 * sin(it / 37.0) }
     }
 
-    private fun run(s: Signal): List<FallDetector.Event> {
-        val d = FallDetector()
+    /** Stage 3 (stillness) switched on, as before 20 Dec. */
+    private fun run(s: Signal): List<FallDetector.Event> = runWith(FallDetector(requireStillness = true), s)
+
+    private fun runWith(d: FallDetector, s: Signal): List<FallDetector.Event> {
         return s.samples.mapNotNull { (t, g) -> d.addG(t, g) }
     }
 
@@ -73,6 +75,23 @@ class FallDetectorTest {
     @Test fun sitDownHard_noFreeFall_isNotAFall() {
         val s = Signal().rest(1000).level(200, 0.75).level(60, 2.8).rest(8000)
         assertEquals(0, falls(run(s)).size)
+    }
+
+    // Default since 20 Dec: the fall is reported at the impact.
+
+    @Test fun default_reportsFallAtImpact_evenIfMovedAfterwards() {
+        val s = Signal().rest(1000).level(300, 0.1).level(40, 4.0)
+            .hold(3000) { 1.0 + 0.5 * sin(2 * PI * it / 600.0) }
+        val e = runWith(FallDetector(), s)
+        assertEquals("events: $e", 1, falls(e).size)
+        assertTrue(e.none { it is FallDetector.Event.Moved })
+    }
+
+    @Test fun default_walkingAndSittingAreNotFalls() {
+        val walk = Signal().hold(60_000) { 1.05 + 0.35 * sin(2 * PI * it / 500.0) }
+        assertEquals(0, falls(runWith(FallDetector(), walk)).size)
+        val sit = Signal().rest(1000).level(200, 0.75).level(60, 2.8).rest(3000)
+        assertEquals(0, falls(runWith(FallDetector(), sit)).size)
     }
 
     @Test fun detectsAgainAfterAFall() {

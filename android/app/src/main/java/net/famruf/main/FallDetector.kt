@@ -22,6 +22,11 @@ import kotlin.math.sqrt
  *
  * A dropped phone passes all three stages as well; that is why a detected
  * fall always asks the person first (FallCheckActivity).
+ *
+ * Decided 20 Dec: by default ([requireStillness] = false) the fall
+ * is reported **at the impact**; movement afterwards does not cancel it,
+ * only the person (slide-up „Mir geht es gut“) can. Stage 3 is kept for
+ * comparison and tests.
  */
 class FallDetector(
     val freeFallG: Double = 0.6,
@@ -32,6 +37,7 @@ class FallDetector(
     val stillMs: Long = 5000,
     val stillSdG: Double = 0.1,
     val stillMaxDevG: Double = 0.4,
+    val requireStillness: Boolean = false,
 ) {
     /** What happened, for the diagnostic log and for the caller. */
     sealed class Event {
@@ -133,6 +139,11 @@ class FallDetector(
     }
 
     private fun startSettle(tMs: Long, g: Double): Event {
+        if (!requireStillness) {
+            val e = Event.Fall(ffDuration, ffMin, maxOf(peak, g), 0.0)
+            reset()
+            return e
+        }
         state = State.SETTLE
         impactAt = tMs
         if (g > peak) peak = g

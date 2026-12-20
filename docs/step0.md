@@ -117,9 +117,13 @@ aktiv") that reads the accelerometer at 50 Hz and looks for three stages
 
 1. free fall: below 0.6 g for at least 100 ms;
 2. impact: above 2.5 g within 1 s;
-3. after 1.5 s settling, 5 s lying still (standard deviation below 0.1 g,
-   no sample more than 0.4 g from 1 g). Movement in this window means
-   somebody is moving: no fall.
+3. (optional, off since 0.0.16) after 1.5 s settling, 5 s lying still.
+
+Since 0.0.16 the fall check opens **at the impact**; moving the phone
+afterwards does not cancel it. Only sliding „Mir geht es gut" all the way up
+cancels; **any other touch on the screen calls the family at once**, as does
+„Hilfe rufen" or the end of the countdown. Each stage gives immediate
+feedback (tones on the alarm stream, vibration, notification text).
 
 Then the screen comes on with „Alles in Ordnung?", a 30 s countdown, the
 phone's ringtone, vibration and the spoken „Bist du okay?" on the alarm

@@ -42,7 +42,7 @@ class FallCheckActivity : AppCompatActivity() {
 
         binding.title.text = getString(R.string.fall_question)
         binding.text.text = if (reason == "simulated") "Test: Sturz simuliert" else
-            "Das Telefon hat einen Sturz bemerkt.\nOhne Antwort wird die Familie gerufen."
+            "Das Telefon hat einen Sturz bemerkt.\nBildschirm berühren: Familie wird angerufen."
         binding.primary.visibility = android.view.View.GONE
         binding.slideOk.visibility = android.view.View.VISIBLE
         binding.slideOk.label = getString(R.string.fall_ok)
@@ -64,6 +64,25 @@ class FallCheckActivity : AppCompatActivity() {
                 delay(250)
             }
         }
+    }
+
+    /**
+     * Any touch on the screen outside the slide-up control calls the family
+     * at once (decided 20 Dec): somebody who touches the phone after a fall
+     * gets help without having to find a button. Only sliding „Mir geht es
+     * gut" all the way up cancels.
+     */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (!done && ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            val r = android.graphics.Rect()
+            val onSlider = binding.slideOk.visibility == android.view.View.VISIBLE &&
+                binding.slideOk.getGlobalVisibleRect(r) && r.contains(ev.rawX.toInt(), ev.rawY.toInt())
+            if (!onSlider) {
+                raise("screen touched")
+                return true
+            }
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     private fun stopSound() {
