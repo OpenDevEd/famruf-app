@@ -318,3 +318,8 @@ The check-in line on family phones now reads „Stand dieser Angaben: vor 3
 Minuten (14:32)“: everything in the line is as of that report. It also shows
 the Omatelefon's update state („wird geladen: 23 von 63 MB“, „wartet auf
 Bestätigung“); the Omatelefon reports at once when it needs the tap.
+
+From 0.0.24 the answer also shows the position as text: an 11-digit Plus
+Code (Open Location Code, about 3 × 3 m; `PlusCode.kt`, checked against the
+reference test vectors) and the coordinates, selectable, with „Kopieren“.
+Google Maps and most map apps accept either when pasted into the search.

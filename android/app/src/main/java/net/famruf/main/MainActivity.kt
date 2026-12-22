@@ -106,6 +106,14 @@ class MainActivity : AppCompatActivity() {
                 refreshLog()
             }
         }
+        binding.copyPlace.setOnClickListener {
+            val t = Locator.copyText(this)
+            if (t == null) toast("Noch kein Standort") else {
+                getSystemService(android.content.ClipboardManager::class.java)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Omatelefon", t))
+                toast("Kopiert: $t")
+            }
+        }
         binding.showMap.setOnClickListener {
             val i = Locator.mapIntent(this)
             if (i == null) toast("Noch kein Standort") else runCatching { startActivity(i) }

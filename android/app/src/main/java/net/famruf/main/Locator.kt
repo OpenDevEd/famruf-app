@@ -62,7 +62,7 @@ object Locator {
         val n = NotificationCompat.Builder(ctx, channel(ctx))
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle("Omatelefon: Standort")
-            .setContentText(text.lineSequence().first())
+            .setContentText(text.lineSequence().firstOrNull { it.startsWith("Plus Code") } ?: text.lineSequence().first())
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(mapIntent(ctx)?.let {
                 PendingIntent.getActivity(ctx, ID_ANSWER, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -86,6 +86,7 @@ object Locator {
             null -> {
                 val at = f["fixAt"]?.toLongOrNull() ?: 0
                 lines += "Standort: ${ago(at, now)}, Genauigkeit ±${f["acc"]} m"
+                place(f)?.let { lines += it }
             }
             "off" -> lines += "Standort: auf dem Omatelefon nicht freigegeben"
             "permission" -> lines += "Standort: auf dem Omatelefon nicht erlaubt (Prüfliste dort)"
@@ -100,6 +101,16 @@ object Locator {
     fun movedLine(moved: Long, fall: String?, now: Long = System.currentTimeMillis()): String =
         if (moved > 0) "Zuletzt bewegt: ${ago(moved, now)}"
         else "Zuletzt bewegt: unbekannt" + if (fall == "aus") " (Sturzerkennung aus)" else ""
+
+    /** „Plus Code: 9F4MGCH7+2V5 · 52.520008, 13.404954“, or null without a position. */
+    private fun place(f: Map<String, String>): String? {
+        val lat = f["lat"]?.toDoubleOrNull() ?: return null
+        val lon = f["lon"]?.toDoubleOrNull() ?: return null
+        return "Plus Code: ${PlusCode.encode(lat, lon)} · ${f["lat"]}, ${f["lon"]}"
+    }
+
+    /** Text to copy: the plus code and the coordinates. */
+    fun copyText(ctx: Context): String? = last(ctx)?.let { place(it)?.removePrefix("Plus Code: ") }
 
     /** Opens the location in a map app (the user picks which). */
     fun mapIntent(ctx: Context): Intent? {
