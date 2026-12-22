@@ -8,6 +8,7 @@ class FamrufApp : Application() {
     override fun onCreate() {
         super.onCreate()
         DiagLog.init(this)
+        CrashReporter.install(this)
         initFirebase()
         CallNotifier.createChannel(this)
         FallAlarm.createChannels(this)

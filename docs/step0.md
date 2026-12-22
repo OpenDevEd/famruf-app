@@ -267,3 +267,21 @@ copied. Over USB: `adb logcat -s Famruf`. Useful lines:
   phone allowed;
 - `Call screen opened` — the screen came to the front;
 - `CONNECTED N ms after the call screen opened` — the call works.
+
+### Crash recorder (from 0.0.20)
+
+0.0.18 and 0.0.19 crashed when a call started: the end-to-end encryption
+options create a native key provider before LiveKit had loaded WebRTC's
+library (`UnsatisfiedLinkError … FrameCryptorKeyProvider`). The call screen
+now calls `LiveKit.init()` first; if encryption still cannot be set up, the
+call goes ahead without it and the screen says „Nicht
+Ende-zu-Ende-verschlüsselt“.
+
+When the app crashes, the stack trace is saved before the process ends. The
+next time the main screen opens it shows „Famruf ist abgestürzt“ once, with
+„Kopieren“ for the full trace. The Omatelefon also reports the crash to the
+family phones (sealed like the check-ins) at its next start or check-in;
+they show „<Name>: App abgestürzt“. Only the trace, version and time are
+sent.
+
+To test: long-press „Leeren“ (next to the log) and confirm „Abstürzen“.

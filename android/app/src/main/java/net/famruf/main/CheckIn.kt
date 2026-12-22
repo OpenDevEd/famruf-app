@@ -42,7 +42,7 @@ object CheckIn {
     private const val PREFS = "famruf"
     private const val KEY_LAST_SENT = "checkin_last_sent"
 
-    private val key: ByteArray? by lazy {
+    internal val key: ByteArray? by lazy {
         BuildConfig.E2EE_KEY.takeIf { it.isNotEmpty() }?.let(SealedStatus::key)
     }
 
@@ -77,6 +77,7 @@ object CheckIn {
         FcmSender.send(Config.alarmTopic(ctx), data, ttlSeconds = (PERIOD_MIN * 60).toInt())
         prefs(ctx).edit().putLong(KEY_LAST_SENT, now).apply()
         DiagLog.i("Check-in sent ($reason, ${if (key != null) "sealed" else "plain"})")
+        CrashReporter.reportPending(ctx)
     }
 
     /** Sends only if the last check-in is older than the period (several triggers). */
@@ -138,7 +139,7 @@ object CheckIn {
         notify(ctx, what.hashCode() and 0xfff or 0x3000, title, text, loud = active)
     }
 
-    private fun notify(ctx: Context, id: Int, title: String, text: String, loud: Boolean) {
+    internal fun notify(ctx: Context, id: Int, title: String, text: String, loud: Boolean) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Omatelefon-Status",
             NotificationManager.IMPORTANCE_DEFAULT))

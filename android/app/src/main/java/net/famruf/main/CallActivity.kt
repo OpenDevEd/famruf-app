@@ -111,11 +111,23 @@ class CallActivity : AppCompatActivity() {
         // shared key, so LiveKit's server forwards only encrypted frames.
         // Phones without the key hear nothing.
         val key = BuildConfig.E2EE_KEY
-        val newRoom = if (key.isNotEmpty())
+        // E2EEOptions creates a native key provider: WebRTC's library must be
+        // loaded first (0.0.18/0.0.19 crashed here: UnsatisfiedLinkError).
+        var e2ee = key.isNotEmpty()
+        val newRoom = if (e2ee) runCatching {
+            LiveKit.init(applicationContext)
             LiveKit.create(applicationContext, RoomOptions(e2eeOptions = E2EEOptions(sharedKey = key)))
-        else LiveKit.create(applicationContext)
-        DiagLog.i(if (key.isNotEmpty()) "E2EE on (shared key)" else "E2EE off: no key in this build")
-        showEncryption(if (key.isNotEmpty()) null else false)
+        }.getOrElse {
+            DiagLog.e("E2EE could not be set up; call continues without it", it)
+            e2ee = false
+            LiveKit.create(applicationContext)
+        } else LiveKit.create(applicationContext)
+        DiagLog.i(when {
+            e2ee -> "E2EE on (shared key)"
+            key.isNotEmpty() -> "E2EE off: setup failed"
+            else -> "E2EE off: no key in this build"
+        })
+        showEncryption(if (e2ee) null else false)
         room = newRoom
         (newRoom.audioHandler as? AudioSwitchHandler)?.preferredDeviceList = listOf(
             AudioDevice.BluetoothHeadset::class.java,

@@ -21,6 +21,10 @@ class CallMessagingService : FirebaseMessagingService() {
             if (Config.role(this) == Config.Role.CALLER) CheckIn.received(this, data)
             return
         }
+        if (data["type"] == "crash") {
+            if (Config.role(this) == Config.Role.CALLER) CrashReporter.received(this, data)
+            return
+        }
         if (data["type"] == "status-request") {
             if (Config.role(this) != Config.Role.CALLEE) return
             DiagLog.i("Status requested by a family phone")

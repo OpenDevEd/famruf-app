@@ -87,6 +87,17 @@ class MainActivity : AppCompatActivity() {
         binding.selfTest.setOnClickListener { selfTest() }
         binding.checkUpdates.setOnClickListener { checkUpdates() }
         binding.clearLog.setOnClickListener { DiagLog.clear() }
+        // Test for the crash recorder: long-press „Leeren“, then confirm.
+        binding.clearLog.setOnLongClickListener {
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Absturz testen?")
+                .setMessage("Die App stürzt absichtlich ab. Beim nächsten Öffnen erscheint der Fehlerbericht; " +
+                    "ein Omatelefon meldet ihn an die Familie.")
+                .setPositiveButton("Abstürzen") { _, _ -> throw RuntimeException("Test crash (Famruf crash recorder)") }
+                .setNegativeButton("Abbrechen", null)
+                .show()
+            true
+        }
 
         subscribe()
         CheckIn.schedule(this)
@@ -107,6 +118,25 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         DiagLog.addListener(logListener)
         refresh()
+        showCrash()
+    }
+
+    /** Once after a crash: what happened, with a button to copy the trace. */
+    private fun showCrash() {
+        val c = CrashReporter.unshown(this) ?: return
+        CrashReporter.markShown(this)
+        val text = "${c.time}, Version ${c.version}\n\n${c.summary}\n${c.where}\n\n" + c.trace.take(1500)
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Famruf ist abgestürzt")
+            .setMessage(text)
+            .setPositiveButton("OK", null)
+            .setNeutralButton("Kopieren") { _, _ ->
+                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Famruf crash",
+                    "${c.time}, Version ${c.version}, Thread ${c.thread}\n${c.trace}"))
+                toast("Fehlerbericht kopiert")
+            }
+            .show()
     }
 
     override fun onPause() {
