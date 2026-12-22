@@ -178,6 +178,24 @@ object Updater {
         DiagLog.i("Update handed to the package installer (session $id)")
     }
 
+    /** The phone may be lying unattended: a notification that opens the main screen with the button. */
+    internal fun notifyTapNeeded(ctx: Context, text: String) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(android.app.NotificationChannel(CHANNEL_UPDATE, "Updates",
+            NotificationManager.IMPORTANCE_HIGH))
+        val pi = PendingIntent.getActivity(ctx, ID_NOTIFY, Intent(ctx, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(ctx, CHANNEL_UPDATE)
+            .setSmallIcon(R.drawable.ic_call)
+            .setContentTitle("Famruf-Update")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        runCatching { nm.notify(ID_NOTIFY, n) }
+    }
+
     internal fun notifyConfirm(ctx: Context, confirm: Intent) {
         pendingConfirm = confirm
         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -304,11 +322,16 @@ class UpdateStatusReceiver : BroadcastReceiver() {
             }
             PackageInstaller.STATUS_SUCCESS -> DiagLog.i("Update installed")
             else -> {
+                // Details only in the log; the screen gets a plain sentence.
                 DiagLog.e("Update not installed: status $status $msg")
+                val text = if (status == PackageInstaller.STATUS_FAILURE_STORAGE)
+                    "Update nicht möglich: zu wenig Speicherplatz. Bitte Platz schaffen und unten tippen."
+                else "Automatische Installation nicht möglich. Bitte unten auf „Jetzt installieren“ tippen."
                 val p = ctx.getSharedPreferences("famruf", Context.MODE_PRIVATE)
-                Updater.setState(ctx, p.getInt("update_state_vc", 0),
-                    "Update nicht installiert (${msg ?: status}); „Jetzt installieren“ versucht es erneut",
-                    needsConfirm = true)
+                Updater.setState(ctx, p.getInt("update_state_vc", 0), text, needsConfirm = true)
+                Updater.notifyTapNeeded(ctx, text)
+                // Family phones see it at once.
+                Thread { runCatching { CheckIn.send(ctx, "update-failed") } }.start()
             }
         }
     }
