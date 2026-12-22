@@ -171,6 +171,21 @@ This is for testing only: the key is inside the APK, so anyone with the APK
 can decrypt. Before real use the key must be made on the phones and never
 shipped in the app.
 
+### Check-ins (from 0.0.19)
+
+The Omatelefon reports its state every 15 minutes (WorkManager, and the
+fall-detection service, which is awake anyway), at start and after an
+update: app version, battery and charging, fall detection, model, name. With
+a key in the build the report is sealed (AES-256-GCM, key derived from the
+call key), so the push service sees only that a message was sent.
+
+Family phones show the last report and its age on the main screen. A
+background check every 15 minutes warns (notification) when no report has
+arrived for 60 minutes, when the battery is at 15 % or below and not
+charging, or when fall detection is switched on but not running; each
+warning once, with a quiet notice when it is resolved. Only the latest state
+is kept.
+
 ### Tests
 
 | # | Test | Expect |

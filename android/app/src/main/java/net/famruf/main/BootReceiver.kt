@@ -14,5 +14,15 @@ class BootReceiver : BroadcastReceiver() {
             DiagLog.i("Restarting fall detection after ${intent.action?.substringAfterLast('.')}")
             runCatching { FallService.start(ctx) }.onFailure { DiagLog.e("Fall detection restart failed", it) }
         }
+        CheckIn.schedule(ctx)
+        if (Config.role(ctx) == Config.Role.CALLEE) {
+            // After fall detection has started, so the report says „an“.
+            val pending = goAsync()
+            Thread {
+                Thread.sleep(5000)
+                runCatching { CheckIn.send(ctx, "start") }.onFailure { DiagLog.e("Check-in at start failed", it) }
+                pending.finish()
+            }.start()
+        }
     }
 }

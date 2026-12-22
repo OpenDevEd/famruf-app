@@ -18,13 +18,13 @@ class CallMessagingService : FirebaseMessagingService() {
             "priority=${message.priority}/${message.originalPriority} ($delay)")
 
         if (data["type"] == "status") {
-            if (Config.role(this) == Config.Role.CALLER) PhoneStatus.store(this, data)
+            if (Config.role(this) == Config.Role.CALLER) CheckIn.received(this, data)
             return
         }
         if (data["type"] == "status-request") {
             if (Config.role(this) != Config.Role.CALLEE) return
             DiagLog.i("Status requested by a family phone")
-            runCatching { FcmSender.send(Config.alarmTopic(this), PhoneStatus.own(this)) }
+            runCatching { CheckIn.send(this, "request") }
                 .onFailure { DiagLog.e("Status reply failed", it) }
             runCatching { Updater.checkNow(this) }.onFailure { DiagLog.e("Update check failed", it) }
             return

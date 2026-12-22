@@ -46,6 +46,7 @@ class FallService : Service(), SensorEventListener {
         private const val SAMPLE_US = 20_000          // 50 Hz
         private const val BATCH_US = 4_000_000        // wake up every ~4 s
         private const val REPORT_MS = 30 * 60 * 1000L
+        private const val CHECKIN_MS = CheckIn.PERIOD_MIN * 60 * 1000L
 
         fun start(ctx: Context) {
             ContextCompat.startForegroundService(ctx, Intent(ctx, FallService::class.java))
@@ -158,6 +159,13 @@ class FallService : Service(), SensorEventListener {
         running = true
         DiagLog.i("Fall detection on: ${sensor.name}; $sensorMode; battery ${battery()} %")
         handler.postDelayed(::report, REPORT_MS)
+        handler.postDelayed(::checkIn, CHECKIN_MS)
+    }
+
+    /** The service is awake anyway (wake lock): a reliable trigger for check-ins in Doze. */
+    private fun checkIn() {
+        Thread { runCatching { CheckIn.sendIfDue(applicationContext) }.onFailure { DiagLog.e("Check-in failed", it) } }.start()
+        handler.postDelayed(::checkIn, CHECKIN_MS)
     }
 
     private fun report() {

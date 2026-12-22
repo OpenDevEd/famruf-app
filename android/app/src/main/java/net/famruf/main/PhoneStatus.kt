@@ -17,8 +17,8 @@ object PhoneStatus {
 
     /** Omatelefon: what it reports about itself. */
     fun own(ctx: Context): Map<String, String> {
-        val battery = ctx.getSystemService(BatteryManager::class.java)
-            .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val bm = ctx.getSystemService(BatteryManager::class.java)
+        val battery = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         val fall = when {
             !Config.fallDetection(ctx) -> "aus"
             FallService.running -> "an"
@@ -29,6 +29,7 @@ object PhoneStatus {
             "versionName" to BuildConfig.VERSION_NAME,
             "versionCode" to BuildConfig.VERSION_CODE.toString(),
             "battery" to battery.toString(),
+            "charging" to if (bm.isCharging) "1" else "0",
             "fall" to fall,
             "model" to Build.MODEL,
             "name" to Config.name(ctx),
@@ -41,11 +42,15 @@ object PhoneStatus {
             append(data["name"]?.takeIf { it.isNotBlank() } ?: "Omatelefon")
             append(": Version ${data["versionName"]}")
             append(" · Akku ${data["battery"]} %")
+            if (data["charging"] == "1") append(" (lädt)")
             append(" · Sturzerkennung ${data["fall"]}")
             append(" · ${data["model"]}")
         }
+        // Time of sending if given (a delayed message is old news), never in the future.
+        val now = System.currentTimeMillis()
+        val at = data["sent"]?.toLongOrNull()?.coerceAtMost(now) ?: now
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY, line).putLong(KEY_AT, System.currentTimeMillis()).apply()
+            .putString(KEY, line).putLong(KEY_AT, at).apply()
         DiagLog.i("Omatelefon status: ${data["versionName"]}, battery ${data["battery"]} %, fall ${data["fall"]}")
     }
 
@@ -54,6 +59,11 @@ object PhoneStatus {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val line = p.getString(KEY, null) ?: return "Omatelefon: noch keine Antwort (\u201eNach Updates suchen\u201c fragt es an)"
         val at = p.getLong(KEY_AT, 0)
-        return "$line\n(" + DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) + ")"
+        val age = DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+        return (if (CheckIn.isStale(ctx)) "⚠ Meldet sich nicht! " else "") +
+            "$line\nZuletzt gemeldet: $age (alle ${CheckIn.PERIOD_MIN} min erwartet)"
     }
+
+    /** Family phone: when the last report was sent; 0 if none yet. */
+    fun lastAt(ctx: Context): Long = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_AT, 0)
 }

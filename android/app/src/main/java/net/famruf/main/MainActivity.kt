@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
             Config.setRole(this, role)
             DiagLog.i("Role set to $role")
             subscribe()
+            CheckIn.schedule(this)
             requestBasics()
             refresh()
         }
@@ -88,6 +89,7 @@ class MainActivity : AppCompatActivity() {
         binding.clearLog.setOnClickListener { DiagLog.clear() }
 
         subscribe()
+        CheckIn.schedule(this)
         if (Config.role(this) == Config.Role.CALLEE && Config.fallDetection(this) && !FallService.running) {
             FallService.start(this)
         }
