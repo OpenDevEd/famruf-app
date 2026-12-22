@@ -42,6 +42,7 @@ val appPackage = "net.famruf.main"
 
 val livekit = readEnv(secretsDir.resolve("livekit.env"))
 val update = readEnv(secretsDir.resolve("update.env"))
+val e2ee = readEnv(secretsDir.resolve("e2ee.env"))
 val googleServices = readJson(secretsDir.resolve("firebase/google-services.json"))
 val serviceAccount = readJson(secretsDir.resolve("firebase/service-account.json"))
 
@@ -73,8 +74,8 @@ android {
         applicationId = appPackage
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "0.0.17-step0b"
+        versionCode = 18
+        versionName = "0.0.18-step0b"
     }
 
     buildFeatures {
@@ -95,6 +96,7 @@ android {
             buildConfigField("String", "SA_PRIVATE_KEY", lit(serviceAccount["private_key"] as? String))
             buildConfigField("String", "UPDATE_KEY", lit(update["UPDATE_KEY"]))
             buildConfigField("String", "UPDATE_MANIFEST_URL", lit(update["UPDATE_MANIFEST_URL"]))
+            buildConfigField("String", "E2EE_KEY", lit(e2ee["E2EE_KEY"]))
         }
         release {
             isMinifyEnabled = false
@@ -102,7 +104,7 @@ android {
                 "LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET",
                 "FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID",
                 "FIREBASE_SENDER_ID", "SA_CLIENT_EMAIL", "SA_PRIVATE_KEY", "UPDATE_KEY",
-                "UPDATE_MANIFEST_URL",
+                "UPDATE_MANIFEST_URL", "E2EE_KEY",
             )) buildConfigField("String", name, lit(""))
         }
     }

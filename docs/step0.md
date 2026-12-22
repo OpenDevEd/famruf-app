@@ -157,6 +157,20 @@ alarm (FCM to `step0-<code>-b`, reason `call`), but the family phones show a
 green „Anruf" screen and say „<Name> ruft an." with their own ringtone,
 through silent mode, for up to 90 s. Whoever accepts joins the call.
 
+### End-to-end encryption (from 0.0.18, testing)
+
+Calls use LiveKit's end-to-end encryption (AES-GCM per audio frame) with one
+shared key per build, read from `secrets/e2ee.env` (`E2EE_KEY`, 32 random
+bytes in hex) into the debug build. LiveKit's server then forwards only
+encrypted frames. The call screen shows „Verschlüsselung an“, then
+„Ende-zu-Ende-verschlüsselt“ once the other side's audio decrypts, or a
+warning if a key is missing or wrong. All phones need the same key and a
+version from 0.0.18 on: an older phone in the same call hears nothing.
+
+This is for testing only: the key is inside the APK, so anyone with the APK
+can decrypt. Before real use the key must be made on the phones and never
+shipped in the app.
+
 ### Tests
 
 | # | Test | Expect |

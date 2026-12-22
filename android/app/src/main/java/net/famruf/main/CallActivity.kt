@@ -10,6 +10,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.twilio.audioswitch.AudioDevice
 import io.livekit.android.LiveKit
+import io.livekit.android.RoomOptions
+import io.livekit.android.e2ee.E2EEOptions
+import io.livekit.android.e2ee.E2EEState
 import io.livekit.android.audio.AudioSwitchHandler
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.collect
@@ -104,7 +107,15 @@ class CallActivity : AppCompatActivity() {
             return
         }
         val identity = (if (isCaller) "caller-" else "callee-") + android.os.Build.MODEL.replace(' ', '_')
-        val newRoom = LiveKit.create(applicationContext)
+        // End-to-end encryption (testing, 22 Dec): every phone has the same
+        // shared key, so LiveKit's server forwards only encrypted frames.
+        // Phones without the key hear nothing.
+        val key = BuildConfig.E2EE_KEY
+        val newRoom = if (key.isNotEmpty())
+            LiveKit.create(applicationContext, RoomOptions(e2eeOptions = E2EEOptions(sharedKey = key)))
+        else LiveKit.create(applicationContext)
+        DiagLog.i(if (key.isNotEmpty()) "E2EE on (shared key)" else "E2EE off: no key in this build")
+        showEncryption(if (key.isNotEmpty()) null else false)
         room = newRoom
         (newRoom.audioHandler as? AudioSwitchHandler)?.preferredDeviceList = listOf(
             AudioDevice.BluetoothHeadset::class.java,
@@ -125,6 +136,19 @@ class CallActivity : AppCompatActivity() {
                         DiagLog.i("Remote left: ${event.participant.identity?.value}")
                         showParticipants(newRoom)
                         if (newRoom.remoteParticipants.isEmpty()) endCall("other side hung up")
+                    }
+                    is RoomEvent.TrackE2EEStateEvent -> {
+                        val who = if (event.participant == newRoom.localParticipant) "own" else "remote"
+                        DiagLog.i("E2EE $who ${event.track.kind}: ${event.state}")
+                        when (event.state) {
+                            E2EEState.OK, E2EEState.KEY_RATCHETED -> if (who == "remote") showEncryption(true)
+                            E2EEState.MISSING_KEY, E2EEState.DECRYPTION_FAILED,
+                            E2EEState.ENCRYPTION_FAILED, E2EEState.INTERNAL_ERROR -> {
+                                encryptionProblem = true
+                                binding.encryption.text = "⚠ Verschlüsselung: Fehler (${event.state})"
+                            }
+                            else -> Unit
+                        }
                     }
                     is RoomEvent.Reconnecting -> { DiagLog.w("Reconnecting"); status("Verbindung wird wiederhergestellt …") }
                     is RoomEvent.Reconnected -> { DiagLog.i("Reconnected"); status("Verbunden") }
@@ -215,6 +239,18 @@ class CallActivity : AppCompatActivity() {
         val max = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
         runCatching { am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, max, 0) }
             .onFailure { DiagLog.w("Could not set call volume: ${it.message}") }
+    }
+
+    private var encryptionProblem = false
+
+    /** null: on, not yet confirmed; true: remote audio decrypted; false: off. */
+    private fun showEncryption(ok: Boolean?) {
+        if (encryptionProblem) return
+        binding.encryption.text = when (ok) {
+            true -> "🔒 Ende-zu-Ende-verschlüsselt"
+            null -> "🔒 Verschlüsselung an"
+            false -> "Nicht Ende-zu-Ende-verschlüsselt"
+        }
     }
 
     /** Who is in the call, live: „Im Gespräch: ich, Oma, Paul“. */
