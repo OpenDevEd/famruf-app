@@ -285,3 +285,15 @@ they show „<Name>: App abgestürzt“. Only the trace, version and time are
 sent.
 
 To test: long-press „Leeren“ (next to the log) and confirm „Abstürzen“.
+
+### Update status on screen (from 0.0.21)
+
+Until 0.0.20 an update ran silently: „Nach Updates suchen“ said „wird
+geladen“, and if Android wanted a confirmation (the first self-update after
+an install by adb, Drive or a file manager) it was asked in a quiet
+notification that was easy to miss. Now the main screen shows a line under
+the version while an update is under way (waiting for a network, loading
+with MB, checking, installing, waiting for a call to end, failed), and a
+„Jetzt installieren“ button when Android needs the one tap. The
+confirmation notification is on its own channel („Updates“) at high
+importance, and the installer opens directly when the main screen is open.

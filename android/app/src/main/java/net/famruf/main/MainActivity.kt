@@ -87,6 +87,7 @@ class MainActivity : AppCompatActivity() {
         binding.selfTest.setOnClickListener { selfTest() }
         binding.checkUpdates.setOnClickListener { checkUpdates() }
         binding.clearLog.setOnClickListener { DiagLog.clear() }
+        binding.updateInstall.setOnClickListener { Updater.confirmNow(this) }
         // Test for the crash recorder: long-press „Leeren“, then confirm.
         binding.clearLog.setOnLongClickListener {
             androidx.appcompat.app.AlertDialog.Builder(this)
@@ -117,8 +118,23 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         DiagLog.addListener(logListener)
+        Updater.screenOpen = true
         refresh()
         showCrash()
+        updateJob = lifecycleScope.launch {
+            while (true) { showUpdate(); kotlinx.coroutines.delay(1000) }
+        }
+    }
+
+    private var updateJob: kotlinx.coroutines.Job? = null
+
+    /** The update line under the version: what is happening, and the button when a tap is needed. */
+    private fun showUpdate() {
+        val st = Updater.state(this)
+        binding.updateState.visibility = if (st != null) android.view.View.VISIBLE else android.view.View.GONE
+        if (st != null && binding.updateState.text != st) binding.updateState.text = st
+        val confirm = st != null && Updater.needsConfirm(this)
+        binding.updateInstall.visibility = if (confirm) android.view.View.VISIBLE else android.view.View.GONE
     }
 
     /** Once after a crash: what happened, with a button to copy the trace. */
@@ -141,6 +157,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         DiagLog.removeListener(logListener)
+        Updater.screenOpen = false
+        updateJob?.cancel()
         super.onPause()
     }
 

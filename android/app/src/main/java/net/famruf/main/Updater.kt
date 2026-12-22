@@ -46,6 +46,51 @@ object Updater {
 
     val configured: Boolean get() = BuildConfig.UPDATE_KEY.length == 128
 
+    // --- What the main screen shows about a running update (0.0.21) ---
+
+    private const val PREFS = "famruf"
+    private const val KEY_STATE = "update_state"
+    private const val KEY_STATE_VC = "update_state_vc"
+    private const val KEY_NEEDS_CONFIRM = "update_needs_confirm"
+    private const val CHANNEL_UPDATE = "update_v1"
+
+    /** The installer's confirmation screen, while the process lives. */
+    @Volatile var pendingConfirm: Intent? = null
+
+    /** Set by the main screen while it is open. */
+    @Volatile var screenOpen = false
+
+    fun setState(ctx: Context, vc: Int, text: String, needsConfirm: Boolean = false) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_STATE, text).putInt(KEY_STATE_VC, vc)
+            .putBoolean(KEY_NEEDS_CONFIRM, needsConfirm).apply()
+    }
+
+    /** One line for the main screen, or null if no update is under way. */
+    fun state(ctx: Context): String? {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (p.getInt(KEY_STATE_VC, 0) <= BuildConfig.VERSION_CODE) return null
+        return p.getString(KEY_STATE, null)
+    }
+
+    fun needsConfirm(ctx: Context): Boolean = state(ctx) != null &&
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_NEEDS_CONFIRM, false)
+
+    /**
+     * „Jetzt installieren“ on the main screen: opens the installer's
+     * confirmation; if the process was restarted since, installs the
+     * downloaded file again, which asks again (in the foreground).
+     */
+    fun confirmNow(activity: android.app.Activity) {
+        pendingConfirm?.let { c ->
+            runCatching { activity.startActivity(Intent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
+                .onFailure { DiagLog.e("Could not open the installer", it) }
+        }
+        val apk = File(File(activity.cacheDir, "update"), "update.apk")
+        if (!apk.exists()) { DiagLog.w("No downloaded update; checking again"); Thread { runCatching { checkNow(activity) } }.start(); return }
+        Thread { runCatching { install(activity, apk) }.onFailure { DiagLog.e("Install failed", it) } }.start()
+    }
+
     fun onMessage(ctx: Context, data: Map<String, String>) {
         val vc = data["versionCode"]?.toIntOrNull() ?: return
         if (vc <= BuildConfig.VERSION_CODE) {
@@ -53,7 +98,13 @@ object Updater {
             return
         }
         if (!configured) { DiagLog.w("Update announced, but this build has no update key"); return }
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (p.getInt(KEY_STATE_VC, 0) == vc && needsConfirm(ctx) && File(File(ctx.cacheDir, "update"), "update.apk").exists()) {
+            DiagLog.i("Update ${data["versionName"]} already downloaded: waiting for „Jetzt installieren“")
+            return
+        }
         DiagLog.i("Update ${data["versionName"]} ($vc) announced: downloading in the background")
+        setState(ctx, vc, "Update ${data["versionName"]}: wartet auf Netz …")
         val req = OneTimeWorkRequestBuilder<UpdateWorker>()
             .setInputData(workDataOf(
                 "versionCode" to vc, "versionName" to data["versionName"],
@@ -83,7 +134,7 @@ object Updater {
         }
         onMessage(ctx, mapOf("versionCode" to vc.toString(), "versionName" to vn,
             "url" to j.getString("url"), "tag" to j.getString("tag")))
-        return "Neue Version $vn wird geladen"
+        return "Neue Version $vn wird geladen (Fortschritt oben, unter der Version)"
     }
 
     private fun fetchText(url: String): String {
@@ -128,20 +179,26 @@ object Updater {
     }
 
     internal fun notifyConfirm(ctx: Context, confirm: Intent) {
+        pendingConfirm = confirm
         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (Settings.canDrawOverlays(ctx) && busy.get() == 0) {
-            runCatching { ctx.startActivity(confirm); return }
+        if ((screenOpen || Settings.canDrawOverlays(ctx)) && busy.get() == 0) {
+            runCatching { ctx.startActivity(confirm) }
+                .onFailure { DiagLog.w("Installer screen could not be opened directly: ${it.message}") }
         }
+        // Always also a visible notification: opening directly is often blocked from the background.
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(android.app.NotificationChannel(CHANNEL_UPDATE, "Updates",
+            NotificationManager.IMPORTANCE_HIGH))
         val pi = PendingIntent.getActivity(ctx, ID_NOTIFY, confirm,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(ctx, FallAlarm.CHANNEL_SERVICE)
+        val n = NotificationCompat.Builder(ctx, CHANNEL_UPDATE)
             .setSmallIcon(R.drawable.ic_call)
-            .setContentTitle("Neue Version bereit")
-            .setContentText("Tippen, um sie zu installieren")
+            .setContentTitle("Neue Famruf-Version bereit")
+            .setContentText("Tippen, dann „Installieren“ (nur dieses eine Mal)")
             .setContentIntent(pi)
             .setAutoCancel(true)
             .build()
-        ctx.getSystemService(NotificationManager::class.java).notify(ID_NOTIFY, n)
+        runCatching { nm.notify(ID_NOTIFY, n) }
     }
 }
 
@@ -154,13 +211,19 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         if (vc <= BuildConfig.VERSION_CODE) return@withContext Result.success()
         if (Updater.busy.get() > 0) {
             DiagLog.i("Update $vn waits: a call or alarm is open")
+            Updater.setState(applicationContext, vc, "Update $vn: wartet, bis der Anruf vorbei ist")
             return@withContext Result.retry()
         }
         val dir = File(applicationContext.cacheDir, "update").apply { mkdirs() }
         val blob = File(dir, "update.bin")
         val apk = File(dir, "update.apk")
         try {
-            download(url, blob)
+            Updater.setState(applicationContext, vc, "Update $vn wird geladen …")
+            download(url, blob) { done, total ->
+                val t = if (total > 0) " von ${total / 1_000_000}" else ""
+                Updater.setState(applicationContext, vc, "Update $vn wird geladen: ${done / 1_000_000}$t MB")
+            }
+            Updater.setState(applicationContext, vc, "Update $vn wird geprüft …")
             UpdateBlob.decrypt(blob, apk, BuildConfig.UPDATE_KEY, tag)
             blob.delete()
             @Suppress("DEPRECATION")
@@ -173,19 +236,22 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             }
             DiagLog.i("Update $vn ($vc) downloaded and verified (${apk.length() / 1_000_000} MB)")
             if (Updater.busy.get() > 0) return@withContext Result.retry()
+            Updater.setState(applicationContext, vc, "Update $vn wird installiert …")
             Updater.install(applicationContext, apk)
             Result.success()
         } catch (e: UpdateBlob.Invalid) {
             DiagLog.e("Update $vn rejected: ${e.message}")
+            Updater.setState(applicationContext, vc, "Update $vn abgelehnt: ${e.message}")
             blob.delete(); apk.delete()
             Result.failure()
         } catch (e: Exception) {
             DiagLog.e("Update $vn failed (will retry)", e)
+            Updater.setState(applicationContext, vc, "Update $vn: Laden fehlgeschlagen, neuer Versuch folgt")
             if (runAttemptCount < 5) Result.retry() else Result.failure()
         }
     }
 
-    private fun download(url: String, to: File) {
+    private fun download(url: String, to: File, progress: (Long, Long) -> Unit) {
         var u = URL(url)
         repeat(5) {
             val c = (u.openConnection() as HttpURLConnection).apply {
@@ -195,7 +261,22 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             }
             when (c.responseCode) {
                 in 300..399 -> { u = URL(u, c.getHeaderField("Location")); c.disconnect(); return@repeat }
-                200 -> { c.inputStream.use { i -> to.outputStream().use { i.copyTo(it) } }; return }
+                200 -> {
+                    val total = c.contentLengthLong
+                    var done = 0L
+                    var shown = 0L
+                    c.inputStream.use { i -> to.outputStream().use { o ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = i.read(buf)
+                            if (n < 0) break
+                            o.write(buf, 0, n)
+                            done += n
+                            if (done - shown >= 2_000_000) { shown = done; progress(done, total) }
+                        }
+                    } }
+                    return
+                }
                 else -> throw java.io.IOException("HTTP ${c.responseCode}")
             }
         }
@@ -213,10 +294,20 @@ class UpdateStatusReceiver : BroadcastReceiver() {
                 DiagLog.i("Update needs one confirmation on the phone (first self-update)")
                 @Suppress("DEPRECATION")
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
+                val p = ctx.getSharedPreferences("famruf", Context.MODE_PRIVATE)
+                Updater.setState(ctx, p.getInt("update_state_vc", 0),
+                    "Neue Version geladen: bitte „Jetzt installieren“ tippen (nur dieses eine Mal)",
+                    needsConfirm = true)
                 Updater.notifyConfirm(ctx, confirm)
             }
             PackageInstaller.STATUS_SUCCESS -> DiagLog.i("Update installed")
-            else -> DiagLog.e("Update not installed: status $status $msg")
+            else -> {
+                DiagLog.e("Update not installed: status $status $msg")
+                val p = ctx.getSharedPreferences("famruf", Context.MODE_PRIVATE)
+                Updater.setState(ctx, p.getInt("update_state_vc", 0),
+                    "Update nicht installiert (${msg ?: status}); „Jetzt installieren“ versucht es erneut",
+                    needsConfirm = true)
+            }
         }
     }
 }

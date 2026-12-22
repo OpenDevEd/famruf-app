@@ -23,6 +23,24 @@
             android:layout_height="wrap_content"
             android:textSize="12sp" />
 
+        <!-- Update in progress (0.0.21): hidden when none -->
+        <TextView
+            android:id="@+id/updateState"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="#FFF3E0"
+            android:padding="8dp"
+            android:textSize="15sp"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/updateInstall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Jetzt installieren"
+            android:visibility="gone" />
+
         <!-- Role -->
         <RadioGroup
             android:id="@+id/role"
