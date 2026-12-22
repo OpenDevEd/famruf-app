@@ -299,6 +299,8 @@ class UpdateStatusReceiver : BroadcastReceiver() {
                     "Neue Version geladen: bitte „Jetzt installieren“ tippen (nur dieses eine Mal)",
                     needsConfirm = true)
                 Updater.notifyConfirm(ctx, confirm)
+                // Family phones see that the Omatelefon waits for a tap.
+                Thread { runCatching { CheckIn.send(ctx, "update-confirm") } }.start()
             }
             PackageInstaller.STATUS_SUCCESS -> DiagLog.i("Update installed")
             else -> {

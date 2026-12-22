@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- „Omatelefon orten“ (0.0.22): only if switched on on the Omatelefon -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <!-- Fall detection (step 0b): foreground service of type "health", which
          needs one of ACTIVITY_RECOGNITION, BODY_SENSORS or
          HIGH_SAMPLING_RATE_SENSORS (the last is granted at install). -->

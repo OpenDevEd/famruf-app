@@ -74,8 +74,8 @@ android {
         applicationId = appPackage
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "0.0.21-step0b"
+        versionCode = 22
+        versionName = "0.0.22-step0b"
     }
 
     buildFeatures {
@@ -124,6 +124,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
     implementation("io.livekit:livekit-android:2.32.0")
     implementation("com.google.firebase:firebase-messaging:25.0.1")
+    implementation("com.google.android.gms:play-services-location:21.3.0")
 
     implementation("androidx.work:work-runtime-ktx:2.10.1")
 

@@ -297,3 +297,24 @@ with MB, checking, installing, waiting for a call to end, failed), and a
 „Jetzt installieren“ button when Android needs the one tap. The
 confirmation notification is on its own channel („Updates“) at high
 importance, and the installer opens directly when the main screen is open.
+
+### Locating the Omatelefon, and when it last moved (from 0.0.22)
+
+Family phones have „Omatelefon orten“. The Omatelefon answers with its
+location only if „Standort für die Familie freigeben“ is switched on there
+(off by default; it then needs „Immer zulassen“ for location). It always
+answers with when it was last moved. Every request shows on the Omatelefon
+as a notification: „<Name> hat Standort und Aktivität abgefragt.“ Nothing is
+sent unasked: the location is never part of the check-ins.
+
+„Zuletzt bewegt“ comes from the fall-detection service's accelerometer
+stream (the magnitude of acceleration departs from its running average by
+more than 1 m/s²), so it is known only while fall detection runs. Only the
+latest time is kept, and it is also part of the 15-minute check-in.
+Request and answer are sealed like the check-ins. „Auf Karte zeigen“ opens
+the location in a map app of the family member's choice (`geo:` link).
+
+The check-in line on family phones now reads „Stand dieser Angaben: vor 3
+Minuten (14:32)“: everything in the line is as of that report. It also shows
+the Omatelefon's update state („wird geladen: 23 von 63 MB“, „wartet auf
+Bestätigung“); the Omatelefon reports at once when it needs the tap.

@@ -117,6 +117,57 @@
             android:layout_marginTop="8dp"
             android:textSize="15sp" />
 
+        <!-- Family phones: „Omatelefon orten“ (0.0.22) -->
+        <LinearLayout
+            android:id="@+id/locateBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/locationInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="15sp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <Button
+                    android:id="@+id/locateButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Omatelefon orten" />
+                <Button
+                    android:id="@+id/showMap"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Auf Karte zeigen" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Omatelefon: location sharing (0.0.22), A's choice -->
+        <LinearLayout
+            android:id="@+id/locationBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical">
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/locationSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Standort für die Familie freigeben"
+                android:textSize="18sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Die Familie kann den Standort dieses Telefons abfragen. Jede Abfrage wird hier als Mitteilung angezeigt. Ohne Freigabe sieht sie nur, wann das Telefon zuletzt bewegt wurde."
+                android:textSize="13sp" />
+        </LinearLayout>
+
         <!-- Fall detection (step 0b), shown on the callee only -->
         <LinearLayout
             android:id="@+id/fallBox"

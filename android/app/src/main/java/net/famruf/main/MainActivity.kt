@@ -36,6 +36,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val REQ_BASICS = 10
         private const val REQ_CALL_MIC = 11
+        private const val REQ_LOCATION = 20
     }
 
     private lateinit var binding: ActivityMainBinding
@@ -88,6 +89,28 @@ class MainActivity : AppCompatActivity() {
         binding.checkUpdates.setOnClickListener { checkUpdates() }
         binding.clearLog.setOnClickListener { DiagLog.clear() }
         binding.updateInstall.setOnClickListener { Updater.confirmNow(this) }
+        binding.locationSwitch.isChecked = Config.locationSharing(this)
+        binding.locationSwitch.setOnCheckedChangeListener { _, on ->
+            Config.setLocationSharing(this, on)
+            DiagLog.i("Location sharing switched ${if (on) "on" else "off"} by hand")
+            if (on && !Locator.hasPermission(this)) askLocation()
+            refresh()
+        }
+        binding.locateButton.setOnClickListener {
+            lifecycleScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching { Locator.request(this@MainActivity) }
+                        .onFailure { DiagLog.e("Location request failed", it) }.isSuccess
+                }
+                toast(if (ok) "Omatelefon wird gefragt …" else "Omatelefon nicht erreichbar")
+                refreshLog()
+            }
+        }
+        binding.showMap.setOnClickListener {
+            val i = Locator.mapIntent(this)
+            if (i == null) toast("Noch kein Standort") else runCatching { startActivity(i) }
+                .onFailure { toast("Keine Karten-App gefunden") }
+        }
         // Test for the crash recorder: long-press „Leeren“, then confirm.
         binding.clearLog.setOnLongClickListener {
             androidx.appcompat.app.AlertDialog.Builder(this)
@@ -104,6 +127,17 @@ class MainActivity : AppCompatActivity() {
         CheckIn.schedule(this)
         if (Config.role(this) == Config.Role.CALLEE && Config.fallDetection(this) && !FallService.running) {
             FallService.start(this)
+        }
+    }
+
+    /** Location: first „while using“, then „always“ (Android asks in two steps). */
+    private fun askLocation() {
+        if (!Locator.hasForeground(this)) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
+        } else if (!Locator.hasBackground(this) && Build.VERSION.SDK_INT >= 29) {
+            toast("Bitte „Immer zulassen“ wählen")
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), REQ_LOCATION + 1)
         }
     }
 
@@ -350,6 +384,12 @@ class MainActivity : AppCompatActivity() {
         if (callee && Config.fallDetection(this)) {
             list += Check("Sturzerkennung läuft", FallService.running) { FallService.start(this) }
         }
+        if (callee && Config.locationSharing(this)) {
+            list += Check("Standort erlaubt („Immer zulassen“)", Locator.hasPermission(this)) { askLocation() }
+            list += Check("Standort auf dem Telefon eingeschaltet", Locator.enabled(this)) {
+                startSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            }
+        }
         return list
     }
 
@@ -397,6 +437,10 @@ class MainActivity : AppCompatActivity() {
         val family = Config.role(this) == Config.Role.CALLER
         binding.omaStatus.visibility = if (family) android.view.View.VISIBLE else android.view.View.GONE
         if (family) binding.omaStatus.text = PhoneStatus.shown(this)
+        binding.locateBox.visibility = if (family) android.view.View.VISIBLE else android.view.View.GONE
+        if (family) binding.locationInfo.text = Locator.shown(this)
+        val callee = Config.role(this) == Config.Role.CALLEE
+        binding.locationBox.visibility = if (callee) android.view.View.VISIBLE else android.view.View.GONE
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -406,6 +450,7 @@ class MainActivity : AppCompatActivity() {
                 if (grantResults.getOrNull(i) == PackageManager.PERMISSION_GRANTED) "granted" else "denied")
         }
         refresh()
+        if (requestCode == REQ_LOCATION && Locator.hasForeground(this) && !Locator.hasBackground(this)) askLocation()
         if (requestCode == REQ_CALL_MIC) {
             if (granted(Manifest.permission.RECORD_AUDIO)) placeCall()
             else toast("Ohne Mikrofon kein Anruf")

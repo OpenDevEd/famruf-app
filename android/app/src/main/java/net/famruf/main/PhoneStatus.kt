@@ -33,6 +33,8 @@ object PhoneStatus {
             "fall" to fall,
             "model" to Build.MODEL,
             "name" to Config.name(ctx),
+            "moved" to Movement.lastMoved(ctx).toString(),
+            "update" to (Updater.state(ctx) ?: ""),
         )
     }
 
@@ -45,6 +47,8 @@ object PhoneStatus {
             if (data["charging"] == "1") append(" (lädt)")
             append(" · Sturzerkennung ${data["fall"]}")
             append(" · ${data["model"]}")
+            data["moved"]?.toLongOrNull()?.let { append("\n" + Locator.movedLine(it, data["fall"])) }
+            data["update"]?.takeIf { it.isNotBlank() }?.let { append("\nAuf dem Omatelefon: $it") }
         }
         // Time of sending if given (a delayed message is old news), never in the future.
         val now = System.currentTimeMillis()
@@ -61,7 +65,9 @@ object PhoneStatus {
         val at = p.getLong(KEY_AT, 0)
         val age = DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
         return (if (CheckIn.isStale(ctx)) "⚠ Meldet sich nicht! " else "") +
-            "$line\nZuletzt gemeldet: $age (alle ${CheckIn.PERIOD_MIN} min erwartet)"
+            "$line\nStand dieser Angaben: $age (" +
+            java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at)) +
+            "). Das Omatelefon meldet sich alle ${CheckIn.PERIOD_MIN} min."
     }
 
     /** Family phone: when the last report was sent; 0 if none yet. */

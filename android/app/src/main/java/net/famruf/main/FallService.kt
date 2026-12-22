@@ -184,6 +184,7 @@ class FallService : Service(), SensorEventListener {
         }
         lastTs = tMs
         samples++
+        Movement.sample(applicationContext, event.values[0], event.values[1], event.values[2])
         val e = detector.addMs2(tMs, event.values[0], event.values[1], event.values[2]) ?: return
         when (e) {
             is FallDetector.Event.FreeFall ->

@@ -53,5 +53,10 @@ object Config {
 
     fun setName(ctx: Context, name: String) = prefs(ctx).edit().putString(KEY_NAME, name).apply()
 
+    /** Omatelefon: family phones may ask for its location (A's choice; off by default). */
+    fun locationSharing(ctx: Context): Boolean = prefs(ctx).getBoolean("location_sharing", false)
+
+    fun setLocationSharing(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("location_sharing", on).apply()
+
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }
