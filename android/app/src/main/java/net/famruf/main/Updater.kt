@@ -82,6 +82,9 @@ object Updater {
      * downloaded file again, which asks again (in the foreground).
      */
     fun confirmNow(activity: android.app.Activity) {
+        val vc = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_STATE_VC, 0)
+        setState(activity, vc, "Installation wird gestartet … (Android fragt gleich nach)")
+        DiagLog.i("„Jetzt installieren“ tapped")
         pendingConfirm?.let { c ->
             runCatching { activity.startActivity(Intent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
                 .onFailure { DiagLog.e("Could not open the installer", it) }
@@ -260,12 +263,17 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         } catch (e: UpdateBlob.Invalid) {
             DiagLog.e("Update $vn rejected: ${e.message}")
             Updater.setState(applicationContext, vc, "Update $vn abgelehnt: ${e.message}")
+            Events.report(applicationContext, "update-rejected", "Update $vn abgelehnt (Datei fehlerhaft)", detail = e.message ?: "")
             blob.delete(); apk.delete()
             Result.failure()
         } catch (e: Exception) {
             DiagLog.e("Update $vn failed (will retry)", e)
             Updater.setState(applicationContext, vc, "Update $vn: Laden fehlgeschlagen, neuer Versuch folgt")
-            if (runAttemptCount < 5) Result.retry() else Result.failure()
+            if (runAttemptCount < 5) Result.retry() else {
+                Events.report(applicationContext, "update-download", "Update $vn konnte nicht geladen werden",
+                    detail = "${e.javaClass.simpleName}: ${e.message}")
+                Result.failure()
+            }
         }
     }
 
@@ -317,6 +325,7 @@ class UpdateStatusReceiver : BroadcastReceiver() {
                     "Neue Version geladen: bitte „Jetzt installieren“ tippen (nur dieses eine Mal)",
                     needsConfirm = true)
                 Updater.notifyConfirm(ctx, confirm)
+                Events.report(ctx, "update-confirm", "Update wartet am Omatelefon auf eine Bestätigung (Tippen)")
                 // Family phones see that the Omatelefon waits for a tap.
                 Thread { runCatching { CheckIn.send(ctx, "update-confirm") } }.start()
             }
@@ -330,6 +339,9 @@ class UpdateStatusReceiver : BroadcastReceiver() {
                 val p = ctx.getSharedPreferences("famruf", Context.MODE_PRIVATE)
                 Updater.setState(ctx, p.getInt("update_state_vc", 0), text, needsConfirm = true)
                 Updater.notifyTapNeeded(ctx, text)
+                Events.report(ctx, "update-failed",
+                    "Update konnte nicht automatisch installiert werden; bitte am Omatelefon „Jetzt installieren“ tippen",
+                    detail = "status $status ${msg ?: ""}")
                 // Family phones see it at once.
                 Thread { runCatching { CheckIn.send(ctx, "update-failed") } }.start()
             }

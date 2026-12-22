@@ -33,6 +33,10 @@ class CallMessagingService : FirebaseMessagingService() {
                 .onFailure { DiagLog.e("Location answer failed", it) } }.start()
             return
         }
+        if (data["type"] == "event") {
+            if (Config.role(this) == Config.Role.CALLER) Events.received(this, data)
+            return
+        }
         if (data["type"] == "crash") {
             if (Config.role(this) == Config.Role.CALLER) CrashReporter.received(this, data)
             return

@@ -444,7 +444,8 @@ class MainActivity : AppCompatActivity() {
         binding.log.text = DiagLog.tail()
         val family = Config.role(this) == Config.Role.CALLER
         binding.omaStatus.visibility = if (family) android.view.View.VISIBLE else android.view.View.GONE
-        if (family) binding.omaStatus.text = PhoneStatus.shown(this)
+        if (family) binding.omaStatus.text = PhoneStatus.shown(this) +
+            Events.recent(this).let { if (it.isEmpty()) "" else "\n\n$it" }
         binding.locateBox.visibility = if (family) android.view.View.VISIBLE else android.view.View.GONE
         if (family) binding.locationInfo.text = Locator.shown(this)
         val callee = Config.role(this) == Config.Role.CALLEE

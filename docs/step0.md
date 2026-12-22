@@ -323,3 +323,18 @@ From 0.0.24 the answer also shows the position as text: an 11-digit Plus
 Code (Open Location Code, about 3 × 3 m; `PlusCode.kt`, checked against the
 reference test vectors) and the coordinates, selectable, with „Kopieren“.
 Google Maps and most map apps accept either when pasted into the search.
+
+### Events from the Omatelefon (from 0.0.25/0.0.26)
+
+When an automatic update is refused, the screen says „Automatische
+Installation nicht möglich. Bitte unten auf „Jetzt installieren“ tippen.“
+(the technical reason goes to the log only), and a notification opens the
+screen with the button.
+
+The Omatelefon never keeps such things to itself: it sends an event,
+sealed like the check-ins, to the family phones: update refused, update
+waiting for a tap, download failed after retries, file rejected, and (as a
+quiet notice) update installed. If it has no network, the event waits and
+goes out with the next check-in. Family phones notify (loud for problems),
+write it to their log, and show the last three under the Omatelefon's
+status as „Letzte Ereignisse“; crash reports appear there too.

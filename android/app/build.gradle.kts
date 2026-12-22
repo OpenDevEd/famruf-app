@@ -74,8 +74,8 @@ android {
         applicationId = appPackage
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "0.0.25-step0b"
+        versionCode = 26
+        versionName = "0.0.26-step0b"
     }
 
     buildFeatures {

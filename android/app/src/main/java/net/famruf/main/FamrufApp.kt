@@ -9,6 +9,7 @@ class FamrufApp : Application() {
         super.onCreate()
         DiagLog.init(this)
         CrashReporter.install(this)
+        Events.checkVersion(this)
         initFirebase()
         CallNotifier.createChannel(this)
         FallAlarm.createChannels(this)

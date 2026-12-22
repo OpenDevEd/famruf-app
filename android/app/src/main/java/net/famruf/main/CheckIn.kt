@@ -78,6 +78,7 @@ object CheckIn {
         prefs(ctx).edit().putLong(KEY_LAST_SENT, now).apply()
         DiagLog.i("Check-in sent ($reason, ${if (key != null) "sealed" else "plain"})")
         CrashReporter.reportPending(ctx)
+        Events.flush(ctx)
     }
 
     /** Sends only if the last check-in is older than the period (several triggers). */

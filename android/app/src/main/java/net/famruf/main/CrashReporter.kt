@@ -112,6 +112,7 @@ object CrashReporter {
         } ?: "?"
         val who = f["name"]?.takeIf { it.isNotBlank() } ?: "Omatelefon"
         DiagLog.w("$who crashed at $at (${f["versionName"]}): ${f["summary"]} ${f["where"]}")
+        Events.remember(ctx, f["at"]?.toLongOrNull() ?: System.currentTimeMillis(), "$who: App abgestürzt")
         CheckIn.notify(ctx, 0x3100, "$who: App abgestürzt",
             "$at, Version ${f["versionName"]}.\n${f["summary"]}\n${f["where"]}\n" +
                 "Die App sollte neu gestartet sein; bitte prüfen, ob sie läuft.", loud = true)
