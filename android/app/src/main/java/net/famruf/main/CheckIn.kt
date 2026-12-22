@@ -42,7 +42,7 @@ object CheckIn {
     private const val PREFS = "famruf"
     private const val KEY_LAST_SENT = "checkin_last_sent"
 
-    internal val key: ByteArray? by lazy {
+    val key: ByteArray? by lazy {
         BuildConfig.E2EE_KEY.takeIf { it.isNotEmpty() }?.let(SealedStatus::key)
     }
 
