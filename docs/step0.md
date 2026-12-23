@@ -436,3 +436,14 @@ status line, everything else behind „…“). The former single screen is
 - On the Omatelefon the log stays in „Einrichtung & Tests“ (no tabs there).
 - Colours follow the phone's light or dark mode (`values-night/colors.xml`),
   including the status and navigation bars.
+
+## Map screen (0.0.39–0.0.40)
+
+The map icon in the family home's top row opens „Wo ist …?“ as a screen
+of its own: an OpenStreetMap map (osmdroid, no API key) with the
+Omatelefon's last known position and its accuracy circle; ← at the top
+left (back to the home screen), a round button at the bottom left that
+asks again (the Omatelefon shows a notice), and a round call button at the
+bottom right. Map tiles come from OpenStreetMap's servers, which therefore
+see which area is viewed; the position itself stays on the phone. The
+„Wo ist …?“ pill on the home screen stays as well.

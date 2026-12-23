@@ -56,6 +56,11 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- „Wo ist …?“: map of the Omatelefon's position (0.0.39). -->
+        <activity
+            android:name=".MapActivity"
+            android:exported="false" />
+
         <!-- „Mehr“ on the family phone (0.0.32). -->
         <activity
             android:name=".MoreActivity"

@@ -74,7 +74,7 @@ object Locator {
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(ID_ANSWER, n) }
     }
 
-    private fun last(ctx: Context): Map<String, String>? =
+    fun last(ctx: Context): Map<String, String>? =
         prefs(ctx).getString(KEY_LOC, null)?.let { runCatching { SealedStatus.decode(it) }.getOrNull() }
 
     /** The lines for the family phone's screen. */

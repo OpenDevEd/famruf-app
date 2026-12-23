@@ -119,7 +119,7 @@ class HomeActivity : AppCompatActivity() {
             openPill = if (openPill == p) null else p
             refresher?.invoke()
         }
-        onMap = { toggle(Pill.WHERE) }
+        onMap = { startActivity(Intent(this, MapActivity::class.java)) }
 
         val statusBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

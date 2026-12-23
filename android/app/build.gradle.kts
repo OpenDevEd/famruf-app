@@ -74,8 +74,8 @@ android {
         applicationId = appPackage
         minSdk = 26
         targetSdk = 35
-        versionCode = 38
-        versionName = "0.0.38-step0b"
+        versionCode = 40
+        versionName = "0.0.40-step0b"
     }
 
     buildFeatures {
@@ -125,6 +125,8 @@ dependencies {
     implementation("io.livekit:livekit-android:2.32.0")
     implementation("com.google.firebase:firebase-messaging:25.0.1")
     implementation("com.google.android.gms:play-services-location:21.3.0")
+    // Map of the Omatelefon's position (0.0.39): OpenStreetMap tiles, no API key.
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
 
     implementation("androidx.work:work-runtime-ktx:2.10.1")
 
