@@ -14,6 +14,12 @@ object PhoneStatus {
     private const val PREFS = "famruf"
     private const val KEY = "oma_status"
     private const val KEY_AT = "oma_status_at"
+    private const val KEY_FIELDS = "oma_status_fields"
+
+    /** Family phone: the fields of the last report, for the traffic light; null if none. */
+    fun fields(ctx: Context): Map<String, String>? =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_FIELDS, null)
+            ?.let { runCatching { SealedStatus.decode(it) }.getOrNull() }
 
     /** Omatelefon: what it reports about itself. */
     fun own(ctx: Context): Map<String, String> {
@@ -55,7 +61,7 @@ object PhoneStatus {
         val now = System.currentTimeMillis()
         val at = data["sent"]?.toLongOrNull()?.coerceAtMost(now) ?: now
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY, line).putLong(KEY_AT, at).apply()
+            .putString(KEY, line).putLong(KEY_AT, at).putString(KEY_FIELDS, SealedStatus.encode(data)).apply()
         DiagLog.i("Omatelefon status: ${data["versionName"]}, battery ${data["battery"]} %, fall ${data["fall"]}")
     }
 

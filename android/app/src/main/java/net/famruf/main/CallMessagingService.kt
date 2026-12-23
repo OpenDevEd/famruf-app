@@ -48,7 +48,7 @@ class CallMessagingService : FirebaseMessagingService() {
         if (data["type"] == "status-request") {
             if (Config.role(this) == Config.Role.CALLER) {
                 // Another family phone asks: report this one (not our own request coming back).
-                if (data["from"] != Config.deviceId(this)) runCatching { Members.send(this, "request") }
+                if (data["asker"] != Config.deviceId(this)) runCatching { Members.send(this, "request") }
                     .onFailure { DiagLog.e("Family report failed", it) }
                 return
             }

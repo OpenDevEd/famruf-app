@@ -38,15 +38,28 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Famruf">
 
+        <!-- Home screen per role (0.0.30, ui.md update b). -->
         <activity
+            android:name=".HomeActivity"
+            android:exported="true"
+            android:launchMode="singleTask" />
+
+        <!-- The launcher entry keeps its old name, so icons already on the
+             home screen and tools that start ".MainActivity" still work. -->
+        <activity-alias
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask">
+            android:targetActivity=".HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <!-- „Einrichtung & Tests“: the former single screen. -->
+        <activity
+            android:name=".SetupActivity"
+            android:exported="true" />
 
         <!-- Shown over the lock screen; started by the full-screen intent of
              the incoming-call notification, or directly. -->

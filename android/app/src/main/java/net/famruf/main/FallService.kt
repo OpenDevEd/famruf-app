@@ -87,7 +87,7 @@ class FallService : Service(), SensorEventListener {
 
     private fun notification(text: String = getString(R.string.fall_active_text)): Notification {
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
+            this, 0, Intent(this, SetupActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, FallAlarm.CHANNEL_SERVICE)

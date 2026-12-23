@@ -186,7 +186,7 @@ object Updater {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(android.app.NotificationChannel(CHANNEL_UPDATE, "Updates",
             NotificationManager.IMPORTANCE_HIGH))
-        val pi = PendingIntent.getActivity(ctx, ID_NOTIFY, Intent(ctx, MainActivity::class.java),
+        val pi = PendingIntent.getActivity(ctx, ID_NOTIFY, Intent(ctx, HomeActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(ctx, CHANNEL_UPDATE)
             .setSmallIcon(R.drawable.ic_call)

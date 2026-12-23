@@ -380,3 +380,34 @@ phone in the network, not only the Omatelefon.
   first, then the others with the time of their last report.
 - The Omatelefon does not receive these reports: it listens only on its
   own topic.
+
+## Home screens (0.0.30)
+
+The app now opens on a home screen per role (design: one main action, one
+status line, everything else behind „…“). The former single screen is
+„Einrichtung & Tests“ (`SetupActivity`). The launcher entry keeps the name
+`.MainActivity` (an alias), so existing home-screen icons still work.
+
+- **Family phone**: the Omatelefon's name, its status as one sentence with
+  a coloured dot (`Traffic`: grey no report yet; red silent ≥ 60 min;
+  amber low battery, fall detection off or not running, update waiting for
+  a tap, older version; green otherwise), the age of the report, and a
+  large „<Name> anrufen“. Tap on the status: details and recent events.
+  „…“: Wo ist …?, Letzte Ereignisse, Familie-Telefone, Nach Updates suchen,
+  Einrichtung & Tests.
+- **Omatelefon**: date and time, „Familie anrufen“, and a red „HILFE“
+  (five seconds to cancel, then the alarm to all family phones, reason
+  `help`). A notice for a day after a family phone asked for the location.
+  „…“ (plain tap): Was sieht die Familie?, Neue Version installieren (when
+  one waits), Einstellungen. „Einstellungen“ opens only with a long drag:
+  the knob must reach the end of the track; a tap on the track does not
+  move it; let go early and it snaps back.
+- Both: a banner at the top while this phone's update is under way, and
+  „Neue Version – hier tippen zum Installieren“ when Android needs a tap.
+- Family phones report their version to each other once a day (and after
+  an update, and on „Nach Updates suchen“); a phone silent for 48 h is
+  marked in the list and the others notify once, so an app uninstalled or
+  disabled by accident is noticed.
+- Fix: the status request's id field was called `from`, which FCM reserves,
+  so „Nach Updates suchen“ failed („Omatelefon nicht erreichbar“) in
+  0.0.28–0.0.29; it is now `asker`.

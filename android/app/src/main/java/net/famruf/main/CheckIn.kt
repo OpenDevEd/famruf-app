@@ -144,7 +144,7 @@ object CheckIn {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Omatelefon-Status",
             NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java),
+        val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, HomeActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -169,6 +169,10 @@ class CheckInSendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
 class CheckInWatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         CheckIn.checkStale(applicationContext)
+        withContext(Dispatchers.IO) {
+            runCatching { Members.sendIfDue(applicationContext) }.onFailure { DiagLog.w("Family report failed: ${it.message}") }
+        }
+        Members.checkSilent(applicationContext)
         return Result.success()
     }
 }

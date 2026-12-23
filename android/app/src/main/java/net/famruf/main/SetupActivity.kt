@@ -31,11 +31,10 @@ import net.famruf.main.databinding.ActivityMainBinding
  * check every permission and setting the auto-answer depends on, call, and
  * read the diagnostic log. Not the final care-app UI.
  */
-class MainActivity : AppCompatActivity() {
+class SetupActivity : AppCompatActivity() {
 
     companion object {
         private const val REQ_BASICS = 10
-        private const val REQ_CALL_MIC = 11
         private const val REQ_LOCATION = 20
         private const val REQ_ACTIVITY = 22
     }
@@ -108,7 +107,7 @@ class MainActivity : AppCompatActivity() {
         binding.locateButton.setOnClickListener {
             lifecycleScope.launch {
                 val ok = withContext(Dispatchers.IO) {
-                    runCatching { Locator.request(this@MainActivity) }
+                    runCatching { Locator.request(this@SetupActivity) }
                         .onFailure { DiagLog.e("Location request failed", it) }.isSuccess
                 }
                 toast(if (ok) "Omatelefon wird gefragt …" else "Omatelefon nicht erreichbar")
@@ -141,13 +140,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         subscribe()
-        CheckIn.schedule(this)
-        if (Config.role(this) == Config.Role.CALLER) lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { Members.sendIfNewVersion(this@MainActivity) }.onFailure { DiagLog.w("Family report failed: ${it.message}") }
-        }
-        if (Config.role(this) == Config.Role.CALLEE && Config.fallDetection(this) && !FallService.running) {
-            FallService.start(this)
-        }
+        Actions.startup(this)
     }
 
     private fun askActivity() {
@@ -195,23 +188,7 @@ class MainActivity : AppCompatActivity() {
         binding.updateInstall.visibility = if (confirm) android.view.View.VISIBLE else android.view.View.GONE
     }
 
-    /** Once after a crash: what happened, with a button to copy the trace. */
-    private fun showCrash() {
-        val c = CrashReporter.unshown(this) ?: return
-        CrashReporter.markShown(this)
-        val text = "${c.time}, Version ${c.version}\n\n${c.summary}\n${c.where}\n\n" + c.trace.take(1500)
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Famruf ist abgestürzt")
-            .setMessage(text)
-            .setPositiveButton("OK", null)
-            .setNeutralButton("Kopieren") { _, _ ->
-                val cm = getSystemService(android.content.ClipboardManager::class.java)
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("Famruf crash",
-                    "${c.time}, Version ${c.version}, Thread ${c.thread}\n${c.trace}"))
-                toast("Fehlerbericht kopiert")
-            }
-            .show()
-    }
+    private fun showCrash() = Actions.showCrash(this)
 
     override fun onPause() {
         DiagLog.removeListener(logListener)
@@ -225,18 +202,8 @@ class MainActivity : AppCompatActivity() {
      * phone, listens on the alarm topic (alarms from A's phone).
      */
     private fun subscribe() {
-        if (!Config.firebaseConfigured) return
-        val fm = FirebaseMessaging.getInstance()
-        val callee = Config.role(this) == Config.Role.CALLEE
-        val (listen, ignore) = if (callee) Config.topic(this) to Config.alarmTopic(this)
-            else Config.alarmTopic(this) to Config.topic(this)
-        if (Config.role(this) != Config.Role.NONE) {
-            fm.subscribeToTopic(listen)
-                .addOnSuccessListener { DiagLog.i("Subscribed to $listen") }
-                .addOnFailureListener { DiagLog.e("Subscribe to $listen failed", it) }
-        }
-        fm.unsubscribeFromTopic(ignore)
-        if (!callee && Config.fallDetection(this)) setFallDetection(false)
+        Actions.subscribe(this)
+        if (Config.role(this) != Config.Role.CALLEE && Config.fallDetection(this)) setFallDetection(false)
     }
 
     /** Ask for the permissions every role needs, as soon as a role is chosen. */
@@ -248,92 +215,14 @@ class MainActivity : AppCompatActivity() {
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), REQ_BASICS)
     }
 
-    private fun placeCall() {
-        if (Config.role(this) == Config.Role.NONE) {
-            toast("Bitte zuerst eine Rolle wählen")
-            return
-        }
-        if (!granted(Manifest.permission.RECORD_AUDIO)) {
-            DiagLog.i("Asking for microphone permission before calling")
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_CALL_MIC)
-            return
-        }
-        if (!Config.fcmSendConfigured || !Config.firebaseConfigured) {
-            toast("Nicht eingerichtet (Firebase)")
-            return
-        }
-        if (Config.role(this) == Config.Role.CALLEE) {
-            callFamily()
-            return
-        }
-        val room = "step0-" + UUID.randomUUID().toString().take(8)
-        val topic = Config.topic(this)
-        DiagLog.i("Calling: room=$room topic=$topic")
-        lifecycleScope.launch {
-            try {
-                val name = withContext(Dispatchers.IO) {
-                    FcmSender.send(topic, mapOf(
-                        "type" to "call",
-                        "room" to room,
-                        "caller" to Build.MODEL,
-                        "sent" to System.currentTimeMillis().toString(),
-                    ))
-                }
-                DiagLog.i("Wake-up sent ($name)")
-                startActivity(CallActivity.intent(this@MainActivity, room, caller = true))
-            } catch (e: Exception) {
-                DiagLog.e("Sending wake-up failed", e)
-                toast("Senden fehlgeschlagen: ${e.message}")
-            }
-        }
-    }
-
-    /**
-     * Omatelefon: a normal call to all family phones (like the alarm path,
-     * but „Oma ruft an“, not an emergency). Rings them through silent mode;
-     * whoever accepts joins, several make a group call.
-     */
-    private fun callFamily() {
-        DiagLog.i("Calling the family")
-        lifecycleScope.launch {
-            val room = withContext(Dispatchers.IO) {
-                runCatching { FallAlarm.sendAlarm(this@MainActivity, "call") }
-                    .onFailure { DiagLog.e("Call to the family failed", it) }.getOrNull()
-            }
-            if (room == null) { toast("Anruf konnte nicht gesendet werden"); return@launch }
-            startActivity(CallActivity.intent(this@MainActivity, room, caller = true,
-                title = "Anruf an die Familie", announce = false, timeoutMs = 90_000))
-        }
-    }
+    private fun placeCall() = Actions.call(this)
 
     /**
      * Checks for a newer version of this app; on a family phone also asks the
      * Omatelefon to report its status (version, battery, fall detection) and
      * to check for updates itself.
      */
-    private fun checkUpdates() {
-        lifecycleScope.launch {
-            val msg = withContext(Dispatchers.IO) {
-                runCatching { Updater.checkNow(this@MainActivity) }
-                    .getOrElse { DiagLog.e("Update check failed", it); "Fehler: ${it.message}" }
-            }
-            var text = msg
-            if (Config.role(this@MainActivity) == Config.Role.CALLER && Config.fcmSendConfigured) {
-                val ok = withContext(Dispatchers.IO) {
-                    val req = mapOf("type" to "status-request", "from" to Config.deviceId(this@MainActivity),
-                        "sent" to System.currentTimeMillis().toString())
-                    // The other family phones answer too, and this one reports itself.
-                    runCatching { FcmSender.send(Config.alarmTopic(this@MainActivity), req) }
-                        .onFailure { DiagLog.w("Status request to family phones failed: ${it.message}") }
-                    runCatching { Members.send(this@MainActivity, "request") }
-                    runCatching { FcmSender.send(Config.topic(this@MainActivity), req) }
-                        .onFailure { DiagLog.e("Status request failed", it) }.isSuccess
-                }
-                text += if (ok) "\nOmatelefon wird gefragt …" else "\nOmatelefon nicht erreichbar"
-            }
-            toast(text)
-        }
-    }
+    private fun checkUpdates() = Actions.checkUpdates(this)
 
     /** Caller sends a ping; callee checks its own setup and logs the result. */
     private fun selfTest() {
@@ -345,7 +234,7 @@ class MainActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 runCatching {
                     withContext(Dispatchers.IO) {
-                        FcmSender.send(Config.topic(this@MainActivity), mapOf(
+                        FcmSender.send(Config.topic(this@SetupActivity), mapOf(
                             "type" to "ping", "sent" to System.currentTimeMillis().toString()))
                     }
                 }.onSuccess { DiagLog.i("Ping sent; check the callee's log") }
@@ -488,7 +377,7 @@ class MainActivity : AppCompatActivity() {
         refresh()
         if (requestCode == REQ_ACTIVITY) Activities.sync(this)
         if (requestCode == REQ_LOCATION && Locator.hasForeground(this) && !Locator.hasBackground(this)) askLocation()
-        if (requestCode == REQ_CALL_MIC) {
+        if (requestCode == Actions.REQ_CALL_MIC) {
             if (granted(Manifest.permission.RECORD_AUDIO)) placeCall()
             else toast("Ohne Mikrofon kein Anruf")
         }

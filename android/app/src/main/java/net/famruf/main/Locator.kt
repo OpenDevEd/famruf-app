@@ -34,6 +34,8 @@ object Locator {
     private const val KEY_LOC = "oma_location"
     private const val KEY_ASKED = "oma_location_asked"
     private const val CHANNEL_INFO = "location_info_v1"
+    private const val KEY_ASKED_BY = "asked_by"
+    private const val KEY_ASKED_AT = "asked_at"
     private const val ID_ASKED = 0x3200
     private const val ID_ANSWER = 0x3201
 
@@ -66,7 +68,7 @@ object Locator {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(mapIntent(ctx)?.let {
                 PendingIntent.getActivity(ctx, ID_ANSWER, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            } ?: PendingIntent.getActivity(ctx, ID_ANSWER, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            } ?: PendingIntent.getActivity(ctx, ID_ANSWER, Intent(ctx, HomeActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
             .build()
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(ID_ANSWER, n) }
@@ -198,17 +200,27 @@ object Locator {
         val text = if (shared.isEmpty()) "$who hat nachgefragt, wann das Telefon zuletzt bewegt wurde (Standort und Aktivität sind nicht freigegeben)."
             else "$who hat ${shared.joinToString(" und ")} abgefragt."
         DiagLog.i("Location/activity requested by a family phone")
+        prefs(ctx).edit().putString(KEY_ASKED_BY, who).putLong(KEY_ASKED_AT, System.currentTimeMillis()).apply()
         val n = NotificationCompat.Builder(ctx, channel(ctx))
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle("Famruf")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(
                 "$text ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())}"))
-            .setContentIntent(PendingIntent.getActivity(ctx, ID_ASKED, Intent(ctx, MainActivity::class.java),
+            .setContentIntent(PendingIntent.getActivity(ctx, ID_ASKED, Intent(ctx, HomeActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
             .build()
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(ID_ASKED, n) }
+    }
+
+    /** Omatelefon: „Paul hat um 10:42 nachgefragt“ for a day after a request; null otherwise. */
+    fun lastAsked(ctx: Context): String? {
+        val at = prefs(ctx).getLong(KEY_ASKED_AT, 0)
+        if (at == 0L || System.currentTimeMillis() - at > TimeUnit.DAYS.toMillis(1)) return null
+        val what = listOfNotNull("Standort".takeIf { Config.locationSharing(ctx) },
+            "Aktivität".takeIf { Config.activitySharing(ctx) }).joinToString(" und ").ifEmpty { "Bewegung" }
+        return "${prefs(ctx).getString(KEY_ASKED_BY, "")} hat ${ago(at, System.currentTimeMillis())} nach $what gefragt."
     }
 
     private fun channel(ctx: Context): String {
