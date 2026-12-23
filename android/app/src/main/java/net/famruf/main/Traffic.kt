@@ -8,7 +8,8 @@ package net.famruf.main
 object Traffic {
     enum class Level { GREY, GREEN, AMBER, RED }
 
-    data class Light(val level: Level, val text: String, val more: Int = 0)
+    /** [text]: every problem, one per line (0.0.36: no „und 1 weiteres“). */
+    data class Light(val level: Level, val text: String)
 
     /**
      * [f]: the Omatelefon's last report (null: none yet); [ageMin]: minutes
@@ -32,6 +33,6 @@ object Traffic {
         val vc = f["versionCode"]?.toIntOrNull()
         if (vc != null && vc < ownVersionCode && update.isBlank()) problems += "Ältere Version ${f["versionName"]}"
         return if (problems.isEmpty()) Light(Level.GREEN, "Alles in Ordnung")
-            else Light(Level.AMBER, problems.first(), problems.size - 1)
+            else Light(Level.AMBER, problems.joinToString("\n"))
     }
 }

@@ -76,7 +76,7 @@ class HomeActivity : AppCompatActivity() {
 
     // --- Familie ---
 
-    private enum class Pill { DETAILS, WHERE, EVENTS }
+    private enum class Pill { DETAILS, WHERE }
     private var openPill: Pill? = null
 
     private fun familyHome(): View {
@@ -125,7 +125,7 @@ class HomeActivity : AppCompatActivity() {
         }
         val pillRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            for ((p, label) in listOf(Pill.DETAILS to "Details", Pill.WHERE to "Wo ist …?", Pill.EVENTS to "Ereignisse")) {
+            for ((p, label) in listOf(Pill.DETAILS to "Details", Pill.WHERE to "Wo ist …?")) {
                 val v = pill(label) { toggle(p) }
                 pills[p] = v
                 addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -162,7 +162,7 @@ class HomeActivity : AppCompatActivity() {
                 Traffic.Level.AMBER -> Color.rgb(239, 160, 0)
                 Traffic.Level.RED -> Color.rgb(198, 40, 40)
             })
-            sentence.text = light.text + if (light.more > 0) " (und ${light.more} weiteres)" else ""
+            sentence.text = light.text
             age.text = if (at > 0) "gemeldet " + ago(at) else "„…“ → Updates fragt es an"
             pills.forEach { (p, v) -> stylePill(v, p == openPill) }
             panel.visibility = if (openPill == null) View.GONE else View.VISIBLE
@@ -170,7 +170,6 @@ class HomeActivity : AppCompatActivity() {
             val t = when (openPill) {
                 Pill.DETAILS -> PhoneStatus.shown(this)
                 Pill.WHERE -> Locator.shown(this) + "\n\nBeim Fragen erscheint auf dem Omatelefon ein Hinweis."
-                Pill.EVENTS -> Events.recent(this, 20).removePrefix("Letzte Ereignisse:\n").ifEmpty { "Noch keine." }
                 null -> ""
             }
             if (panelText.text.toString() != t) panelText.text = t

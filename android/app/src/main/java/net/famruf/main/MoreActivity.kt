@@ -23,15 +23,15 @@ import kotlinx.coroutines.withContext
 /**
  * „Mehr“ on the family phone (0.0.32), opened by „…“ on the home screen.
  * Across the top: back, Familie-Telefone, Updates, Einrichtung & Tests.
- * It opens on Familie-Telefone; the update icon switches the page (the
- * open page's icon is highlighted); back returns home. „Wo ist …?“ and
- * the events are pills on the home screen itself.
+ * It opens on Ereignisse; the icons switch the page (the open page's icon
+ * is highlighted); back returns home. „Wo ist …?“ is a pill on the home
+ * screen itself.
  */
 class MoreActivity : AppCompatActivity() {
 
-    private enum class Page { PHONES, UPDATES }
+    private enum class Page { EVENTS, LOGS, PHONES, UPDATES }
 
-    private var page = Page.PHONES
+    private var page = Page.EVENTS
     private lateinit var bar: android.widget.FrameLayout
     private lateinit var title: TextView
     private lateinit var body: LinearLayout
@@ -59,7 +59,12 @@ class MoreActivity : AppCompatActivity() {
         root.addView(ScrollView(this).apply { addView(body) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
-        show(if (Tabs.from(intent, Tabs.Tab.PHONES) == Tabs.Tab.UPDATES) Page.UPDATES else Page.PHONES)
+        show(when (Tabs.from(intent, Tabs.Tab.EVENTS)) {
+            Tabs.Tab.LOGS -> Page.LOGS
+            Tabs.Tab.PHONES -> Page.PHONES
+            Tabs.Tab.UPDATES -> Page.UPDATES
+            else -> Page.EVENTS
+        })
     }
 
     override fun onResume() {
@@ -83,18 +88,59 @@ class MoreActivity : AppCompatActivity() {
         page = p
         body.removeAllViews()
         bar.removeAllViews()
-        bar.addView(Tabs.bar(this, if (p == Page.PHONES) Tabs.Tab.PHONES else Tabs.Tab.UPDATES, tabs = true) { t ->
+        val sel = when (p) { Page.EVENTS -> Tabs.Tab.EVENTS; Page.LOGS -> Tabs.Tab.LOGS; Page.PHONES -> Tabs.Tab.PHONES; Page.UPDATES -> Tabs.Tab.UPDATES }
+        bar.addView(Tabs.bar(this, sel, tabs = true) { t ->
             when (t) {
+                Tabs.Tab.EVENTS -> { show(Page.EVENTS); true }
+                Tabs.Tab.LOGS -> { show(Page.LOGS); true }
                 Tabs.Tab.PHONES -> { show(Page.PHONES); true }
                 Tabs.Tab.UPDATES -> { show(Page.UPDATES); true }
                 Tabs.Tab.SETUP -> false
             }
         })
         when (p) {
+            Page.EVENTS -> eventsPage()
+            Page.LOGS -> logsPage()
             Page.PHONES -> phonesPage()
             Page.UPDATES -> updatesPage()
         }
         refresher?.invoke()
+    }
+
+    private fun eventsPage() {
+        title.text = "Ereignisse"
+        val t = text("", 17f)
+        body.addView(t)
+        body.addView(note("Was das Omatelefon gemeldet hat: Updates, Probleme, Abstürze. Nur auf diesem Telefon gespeichert."), lp(top = 16))
+        refresher = { t.text = Events.recent(this, 30).removePrefix("Letzte Ereignisse:\n").ifEmpty { "Noch keine." } }
+    }
+
+    /** This phone's technical log (moved here from „Einrichtung & Tests“). */
+    private fun logsPage() {
+        title.text = "Protokoll"
+        body.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(button("Kopieren") {
+                getSystemService(android.content.ClipboardManager::class.java)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Famruf-Protokoll", DiagLog.tail(400)))
+                Actions.toast(this@MoreActivity, "Protokoll kopiert")
+            })
+            addView(button("Leeren") { DiagLog.clear(); refresher?.invoke() }.apply {
+                // Test for the crash recorder: long-press „Leeren“, then confirm.
+                setOnLongClickListener {
+                    androidx.appcompat.app.AlertDialog.Builder(this@MoreActivity)
+                        .setTitle("Absturz testen?")
+                        .setMessage("Die App stürzt absichtlich ab. Beim nächsten Öffnen erscheint der Fehlerbericht.")
+                        .setPositiveButton("Abstürzen") { _, _ -> throw RuntimeException("Test crash (Famruf crash recorder)") }
+                        .setNegativeButton("Abbrechen", null)
+                        .show()
+                    true
+                }
+            })
+        })
+        val t = text("", 11f).apply { typeface = android.graphics.Typeface.MONOSPACE }
+        body.addView(t, lp(top = 8))
+        refresher = { val s = DiagLog.tail(); if (t.text.toString() != s) t.text = s }
     }
 
     private fun phonesPage() {

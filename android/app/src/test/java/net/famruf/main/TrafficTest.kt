@@ -22,10 +22,10 @@ class TrafficTest {
         assertEquals(Traffic.Level.GREEN, Traffic.of(ok + mapOf("battery" to "12", "charging" to "1"), 3, 30).level)
     }
 
-    @Test fun severalProblemsCounted() {
+    @Test fun severalProblemsAllListed() {
         val l = Traffic.of(ok + mapOf("battery" to "10", "fall" to "an (läuft nicht!)"), 3, 30)
         assertEquals(Traffic.Level.AMBER, l.level)
-        assertEquals(1, l.more)
+        assertEquals("Akku 10 % – bitte laden\nSturzerkennung läuft nicht – App auf dem Omatelefon öffnen", l.text)
     }
 
     @Test fun olderVersionOnlyWhenNoUpdateUnderway() {

@@ -12,11 +12,11 @@ import android.widget.LinearLayout
 /**
  * The bar across the top of the family phone's „…“ screens (0.0.32): back,
  * then one icon per screen, used as tabs; the open one is highlighted.
- * Familie-Telefone and Updates are pages of [MoreActivity], Einrichtung &
+ * Ereignisse, Familie-Telefone and Updates are pages of [MoreActivity], Einrichtung &
  * Tests is [SetupActivity]. Back always returns to the home screen.
  */
 object Tabs {
-    enum class Tab { PHONES, UPDATES, SETUP }
+    enum class Tab { EVENTS, LOGS, PHONES, UPDATES, SETUP }
 
     const val EXTRA_TAB = "tab"
 
@@ -45,6 +45,8 @@ object Tabs {
         row.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
         if (tabs) {
             for ((t, res, desc) in listOf(
+                Triple(Tab.EVENTS, R.drawable.ic_events, "Ereignisse"),
+                Triple(Tab.LOGS, R.drawable.ic_logs, "Protokoll"),
                 Triple(Tab.PHONES, R.drawable.ic_group, "Familie-Telefone"),
                 Triple(Tab.UPDATES, R.drawable.ic_update, "Updates"),
                 Triple(Tab.SETUP, R.drawable.ic_settings, "Einrichtung & Tests"),

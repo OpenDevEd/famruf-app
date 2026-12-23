@@ -355,7 +355,12 @@ class SetupActivity : AppCompatActivity() {
     }
 
     private fun refreshLog() {
-        binding.log.text = DiagLog.tail()
+        // On a family phone the log is its own tab („Protokoll“); the Omatelefon keeps it here.
+        val tabs = Config.role(this) == Config.Role.CALLER
+        binding.log.visibility = if (tabs) android.view.View.GONE else android.view.View.VISIBLE
+        binding.clearLog.visibility = binding.log.visibility
+        binding.logTitle.text = if (tabs) "Tests" else "Protokoll"
+        if (!tabs) binding.log.text = DiagLog.tail()
         val family = Config.role(this) == Config.Role.CALLER
         binding.omaStatus.visibility = if (family) android.view.View.VISIBLE else android.view.View.GONE
         if (family) binding.omaStatus.text = PhoneStatus.shown(this) +

@@ -423,3 +423,16 @@ status line, everything else behind „…“). The former single screen is
   the open tab is highlighted, and each screen has its name as a heading.
   On the Omatelefon, „Einrichtung & Tests“ (after the long drag) has only
   the back arrow.
+
+## Tabs and status (0.0.36–0.0.37)
+
+- The status on the family home lists every problem, one per line (no
+  „und 1 weiteres“).
+- „…“ has five tabs: Ereignisse (what the Omatelefon reported; opens
+  first), Protokoll (this phone's technical log, with „Kopieren“ and
+  „Leeren“; long-press „Leeren“ for the crash test), Familie-Telefone,
+  Updates (asks only on „Nach Updates suchen“), Einrichtung & Tests.
+  On the home screen only „Details“ and „Wo ist …?“ remain as pills.
+- On the Omatelefon the log stays in „Einrichtung & Tests“ (no tabs there).
+- Colours follow the phone's light or dark mode (`values-night/colors.xml`),
+  including the status and navigation bars.
