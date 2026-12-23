@@ -475,6 +475,6 @@ see which area is viewed; the position itself stays on the phone. The
   family). Requests from elsewhere („Wo ist …?“) still show a notice.
 - Location button: zooms to fit the accuracy circles, each counted as at
   least 20 m, so the map never zooms in closer than that.
-- Names are always shown above the markers.
+- Names are always shown above the markers. Tapping a pin zooms to its accuracy circle (at least 20 m), like the location button for all (0.0.44).
 - One-finger zoom: tap, then tap again, hold and slide (down zooms in, up
   zooms out); a second tap without sliding zooms in one step.

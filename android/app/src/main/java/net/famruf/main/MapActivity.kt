@@ -212,6 +212,7 @@ class MapActivity : AppCompatActivity() {
             }
             drawn += Label(pt.label, pt.p, pt.color)
             drawn += Marker(map).apply {
+                setOnMarkerClickListener { _, _ -> fit(listOf(pt)); true }
                 position = pt.p
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 title = pt.label
@@ -229,8 +230,10 @@ class MapActivity : AppCompatActivity() {
      * counts as at least [MIN_RADIUS_M] metres, so the map never zooms in
      * closer than that.
      */
-    private fun fitAll() {
-        val pts = points()
+    private fun fitAll() = fit(points())
+
+    /** Zoom to these circles (a tapped pin: just one), each at least [MIN_RADIUS_M]. */
+    private fun fit(pts: List<Point>) {
         if (pts.isEmpty()) { Actions.toast(this, "Noch keine Standorte"); return }
         var north = -90.0; var south = 90.0; var east = -180.0; var west = 180.0
         for (pt in pts) {
