@@ -48,10 +48,11 @@ object Locator {
      * [OUTING_H] hours without further notices); while it lasts, the map
      * asks again every [OUTING_EVERY_MIN] minutes.
      */
-    fun request(ctx: Context, outing: Boolean = false) {
+    fun request(ctx: Context, outing: Boolean = false, auto: Boolean = false) {
         val by = Config.name(ctx).ifBlank { Build.MODEL }
         val sent = System.currentTimeMillis().toString()
-        val fields = mapOf("by" to by) + if (outing) mapOf("outing" to "1") else emptyMap()
+        val fields = mapOf("by" to by) + (if (outing) mapOf("outing" to "1") else emptyMap()) +
+            (if (auto) mapOf("auto" to "1") else emptyMap())
         val data = CheckIn.key?.let {
             mapOf("type" to "locate-request", "sealed" to SealedStatus.seal(fields, it), "sent" to sent)
         } ?: (mapOf("type" to "locate-request", "sent" to sent) + fields)
@@ -70,10 +71,16 @@ object Locator {
 
     fun outingActive(ctx: Context) = outingUntil(ctx) > System.currentTimeMillis()
 
-    /** Omatelefon: end the outing early; the next request shows a notice again. */
-    fun endOuting(ctx: Context) {
+    /**
+     * Omatelefon: end the outing; the next request shows a notice again.
+     * [here]: ended on the Omatelefon itself, so the family phones are told
+     * (their outing service stops) and get an event.
+     */
+    fun endOuting(ctx: Context, here: Boolean = true) {
         prefs(ctx).edit().putLong(KEY_OUTING_UNTIL, 0).apply()
-        DiagLog.i("Outing ended on the Omatelefon")
+        DiagLog.i(if (here) "Outing ended on the Omatelefon" else "Outing ended by a family phone")
+        if (!here) return
+        Thread { runCatching { FcmSender.send(Config.alarmTopic(ctx), mapOf("type" to "outing-end")) } }.start()
         Events.report(ctx, "outing-ended", "Ausflug auf dem Omatelefon beendet: der Standort wird wieder nur mit Hinweis geteilt", problem = false)
     }
 
@@ -164,6 +171,9 @@ object Locator {
 
     /** Whether the request comes from the map screen (an outing). */
     fun isOuting(data: Map<String, String>): Boolean = requestFields(data)["outing"] == "1"
+
+    /** A request the outing service sends by itself (every 2 min), not a person's tap. */
+    fun isAuto(data: Map<String, String>): Boolean = requestFields(data)["auto"] == "1"
 
     private fun requestFields(data: Map<String, String>): Map<String, String> =
         data["sealed"]?.let { s -> CheckIn.key?.let { SealedStatus.open(s, it) } } ?: data

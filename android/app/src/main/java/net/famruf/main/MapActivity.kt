@@ -73,7 +73,8 @@ class MapActivity : AppCompatActivity() {
             val loc = r.lastLocation ?: return
             me = loc
             draw()
-            if (System.currentTimeMillis() - lastSent >= Positions.PERIOD_S * 1000 - 2000) {
+            // During an outing the service sends; here only while the screen is open without one.
+            if (!OutingService.running && System.currentTimeMillis() - lastSent >= Positions.PERIOD_S * 1000 - 2000) {
                 lastSent = System.currentTimeMillis()
                 lifecycleScope.launch(Dispatchers.IO) {
                     runCatching { Positions.send(this@MapActivity, loc) }.onFailure { DiagLog.w("Position not sent: ${it.message}") }
@@ -108,7 +109,7 @@ class MapActivity : AppCompatActivity() {
         }
         val root = FrameLayout(this).apply { fitsSystemWindows = true }
         root.addView(map, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        root.addView(round(R.drawable.ic_back, "Zurück", c(R.color.page), 56) { finish() },
+        root.addView(round(R.drawable.ic_back, "Zurück", c(R.color.page), 56) { leave() },
             FrameLayout.LayoutParams(px(56), px(56), Gravity.TOP or Gravity.START).apply { setMargins(px(12), px(12), 0, 0) })
         root.addView(info, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.TOP or Gravity.START).apply { setMargins(px(80), px(12), px(12), 0) })
@@ -141,9 +142,6 @@ class MapActivity : AppCompatActivity() {
             while (true) {
                 delay(3000)
                 draw()
-                // During an outing the map keeps asking the Omatelefon (silently there).
-                if (Locator.outingActive(this@MapActivity) &&
-                    System.currentTimeMillis() - lastAsk >= Locator.OUTING_EVERY_MIN * 60_000) askOma(quiet = true)
             }
         }
     }
@@ -153,6 +151,15 @@ class MapActivity : AppCompatActivity() {
         fused.removeLocationUpdates(callback)
         map.onPause()
         super.onPause()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() = leave()
+
+    /** ← (and the system back): ends a running outing, then back to the home screen. */
+    private fun leave() {
+        if (OutingService.running || Locator.outingActive(this)) OutingService.stop(this, tellOma = true)
+        finish()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -254,10 +261,12 @@ class MapActivity : AppCompatActivity() {
             val ok = withContext(Dispatchers.IO) {
                 runCatching { Locator.request(this@MapActivity, outing = true) }.onFailure { DiagLog.e("Location request failed", it) }.isSuccess
             }
+            // The outing runs in a service, also when the app is in the background; „Beenden“ in its notification.
+            if (ok && !OutingService.running) OutingService.start(this@MapActivity)
             if (!quiet) Actions.toast(this@MapActivity, when {
                 !ok -> "Omatelefon nicht erreichbar"
-                first -> "Ausflug: das Omatelefon zeigt einen Hinweis und teilt den Standort " +
-                    "${Locator.OUTING_H} Stunden lang alle ${Locator.OUTING_EVERY_MIN} min, solange die Karte offen ist"
+                first -> "Ausflug gestartet: das Omatelefon zeigt einen Hinweis. ${Locator.OUTING_H} Stunden lang wird es " +
+                    "alle ${Locator.OUTING_EVERY_MIN} min gefragt, auch im Hintergrund. Beenden in der Mitteilung."
                 else -> "Omatelefon wird gefragt …"
             })
         }

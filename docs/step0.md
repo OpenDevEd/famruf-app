@@ -478,3 +478,20 @@ see which area is viewed; the position itself stays on the phone. The
 - Names are always shown above the markers. Tapping a pin zooms to its accuracy circle (at least 20 m), like the location button for all (0.0.44).
 - One-finger zoom: tap, then tap again, hold and slide (down zooms in, up
   zooms out); a second tap without sliding zooms in one step.
+
+## Outing service (0.0.45)
+
+The outing now runs in a foreground service (`OutingService`, type
+`location`) on the family phone that started it, so it continues when
+the app is in the background or the screen is off. While it runs: this
+phone's position every 30 s to the other family phones, and an automatic
+request to the Omatelefon every 2 min (`auto=1`, silent there). A
+persistent notification „Ausflug läuft bis HH:MM“ has „Beenden“.
+
+It ends by „Beenden“, by ← (or back) on the map screen, after the 4 hours,
+or when the Omatelefon ends it. Ending on a family phone sends
+`outing-end` to the Omatelefon; ending on the Omatelefon sends
+`outing-end` to the family phones, whose services stop. An automatic
+request that arrives when no outing is running is ignored and answered
+with `outing-end`, so it can never start a new outing by itself. A toast
+says when the outing starts and stops.

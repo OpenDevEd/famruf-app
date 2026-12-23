@@ -30,12 +30,26 @@ class CallMessagingService : FirebaseMessagingService() {
             val by = Locator.requester(data)
             // The fall-detection service keeps the process alive while the location is found.
             val outing = Locator.isOuting(data)
+            // An automatic outing request after the outing was ended here: do not start a new one.
+            if (outing && Locator.isAuto(data) && !Locator.outingActive(this)) {
+                DiagLog.i("Automatic outing request ignored: no outing running")
+                Thread { runCatching { FcmSender.send(Config.alarmTopic(this), mapOf("type" to "outing-end")) } }.start()
+                return
+            }
             Thread { runCatching { Locator.answer(applicationContext, by, outing) }
                 .onFailure { DiagLog.e("Location answer failed", it) } }.start()
             return
         }
         if (data["type"] == "event") {
             if (Config.role(this) == Config.Role.CALLER) Events.received(this, data)
+            return
+        }
+        if (data["type"] == "outing-end") {
+            when (Config.role(this)) {
+                Config.Role.CALLEE -> Locator.endOuting(this, here = false)
+                Config.Role.CALLER -> { DiagLog.i("The Omatelefon ended the outing"); OutingService.stop(this, tellOma = false) }
+                Config.Role.NONE -> Unit
+            }
             return
         }
         if (data["type"] == "position") {

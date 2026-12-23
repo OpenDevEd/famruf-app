@@ -24,6 +24,7 @@
          HIGH_SAMPLING_RATE_SENSORS (the last is granted at install). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Self-update (step 0b) -->
@@ -99,6 +100,16 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:taskAffinity="net.famruf.main.alert" />
+
+        <!-- Outing mode on family phones (0.0.45). -->
+        <service
+            android:name=".OutingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <receiver
+            android:name=".OutingStopReceiver"
+            android:exported="false" />
 
         <service
             android:name=".FallService"
