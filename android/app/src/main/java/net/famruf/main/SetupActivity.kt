@@ -46,10 +46,8 @@ class SetupActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        binding.back.setOnClickListener {
-            if (isTaskRoot) startActivity(Intent(this, HomeActivity::class.java))
-            finish()
-        }
+        // Tabs on a family phone (with Familie-Telefone and Updates); only back on the Omatelefon.
+        binding.tabBar.addView(Tabs.bar(this, Tabs.Tab.SETUP, tabs = Config.role(this) == Config.Role.CALLER) { false })
 
         binding.version.text = "Version ${BuildConfig.VERSION_NAME} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
         binding.pairing.setText(Config.pairing(this))

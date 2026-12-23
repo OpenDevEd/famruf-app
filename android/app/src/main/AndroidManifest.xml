@@ -56,6 +56,11 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- „Mehr“ on the family phone (0.0.32). -->
+        <activity
+            android:name=".MoreActivity"
+            android:exported="false" />
+
         <!-- „Einrichtung & Tests“: the former single screen. -->
         <activity
             android:name=".SetupActivity"

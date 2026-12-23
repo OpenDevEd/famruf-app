@@ -411,3 +411,15 @@ status line, everything else behind „…“). The former single screen is
 - Fix: the status request's id field was called `from`, which FCM reserves,
   so „Nach Updates suchen“ failed („Omatelefon nicht erreichbar“) in
   0.0.28–0.0.29; it is now `asker`.
+
+## Pills and tabs (0.0.32)
+
+- **Family home**: under the status, three pills — „Details“, „Wo ist …?“,
+  „Ereignisse“. A tap folds the pill's content out in place (one at a
+  time; tap again to fold it in); a tap on the status opens „Details“.
+  „Wo ist …?“ asks only on „Jetzt fragen“ (the Omatelefon shows a notice).
+- **„…“** opens the tabbed screens. The bar across the top: back (always to
+  the home screen), then Familie-Telefone, Updates, Einrichtung & Tests;
+  the open tab is highlighted, and each screen has its name as a heading.
+  On the Omatelefon, „Einrichtung & Tests“ (after the long drag) has only
+  the back arrow.

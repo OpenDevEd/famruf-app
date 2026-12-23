@@ -76,16 +76,40 @@ class HomeActivity : AppCompatActivity() {
 
     // --- Familie ---
 
+    private enum class Pill { DETAILS, WHERE, EVENTS }
+    private var openPill: Pill? = null
+
     private fun familyHome(): View {
         val root = column()
         val banner = updateBanner(large = false)
         root.addView(banner)
         val name = text("", 30f, bold = true)
-        root.addView(header(name) { familyMenu(it) })
+        root.addView(header(name) { startActivity(Intent(this, MoreActivity::class.java)) })
 
         val dot = text("●", 30f)
         val sentence = text("", 22f)
         val age = text("", 16f).apply { setTextColor(Color.DKGRAY) }
+        val pills = mutableMapOf<Pill, TextView>()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(16), px(12), px(16), px(12))
+            background = rounded(Color.rgb(245, 245, 245))
+        }
+        val panelText = text("", 17f).apply { setTextIsSelectable(true) }
+        val whereButtons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(smallButton("Jetzt fragen") { askWhere() })
+            addView(smallButton("Kopieren") { copyPlace() })
+            addView(smallButton("Karte") { openMap() })
+        }
+        panel.addView(panelText)
+        panel.addView(whereButtons)
+
+        fun toggle(p: Pill) {
+            openPill = if (openPill == p) null else p
+            refresher?.invoke()
+        }
+
         val statusBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(16), px(14), px(16), px(14))
@@ -97,12 +121,30 @@ class HomeActivity : AppCompatActivity() {
                 addView(sentence.apply { setPadding(px(10), 0, 0, 0) })
             })
             addView(age)
-            setOnClickListener { details() }
+            setOnClickListener { toggle(Pill.DETAILS) }
         }
-        root.addView(statusBox, lp(top = 24))
-        root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+        val pillRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            for ((p, label) in listOf(Pill.DETAILS to "Details", Pill.WHERE to "Wo ist …?", Pill.EVENTS to "Ereignisse")) {
+                val v = pill(label) { toggle(p) }
+                pills[p] = v
+                addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { rightMargin = px(8) })
+            }
+        }
+        val middle = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(statusBox, lp(top = 20))
+            addView(android.widget.HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(pillRow)
+            }, lp(top = 12))
+            addView(panel, lp(top = 8))
+        }
+        root.addView(android.widget.ScrollView(this).apply { addView(middle) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val call = bigButton("", Color.rgb(27, 94, 32), 150) { Actions.call(this) }
-        root.addView(call, lp(bottom = 24))
+        root.addView(call, lp(top = 12, bottom = 24))
 
         refresher = {
             showBanner(banner)
@@ -110,6 +152,7 @@ class HomeActivity : AppCompatActivity() {
             val oma = f?.get("name")?.takeIf { it.isNotBlank() } ?: "Omatelefon"
             name.text = oma
             call.text = "$oma anrufen"
+            pills[Pill.WHERE]?.text = "Wo ist $oma?"
             val at = PhoneStatus.lastAt(this)
             val ageMin = if (at > 0) (System.currentTimeMillis() - at) / 60_000 else 0
             val light = Traffic.of(f, ageMin, BuildConfig.VERSION_CODE, CheckIn.STALE_MIN)
@@ -120,69 +163,61 @@ class HomeActivity : AppCompatActivity() {
                 Traffic.Level.RED -> Color.rgb(198, 40, 40)
             })
             sentence.text = light.text + if (light.more > 0) " (und ${light.more} weiteres)" else ""
-            age.text = if (at > 0) "gemeldet " + ago(at) + " · antippen für mehr" else "„…“ → „Nach Updates suchen“ fragt es an"
+            age.text = if (at > 0) "gemeldet " + ago(at) else "„…“ → Updates fragt es an"
+            pills.forEach { (p, v) -> stylePill(v, p == openPill) }
+            panel.visibility = if (openPill == null) View.GONE else View.VISIBLE
+            whereButtons.visibility = if (openPill == Pill.WHERE) View.VISIBLE else View.GONE
+            val t = when (openPill) {
+                Pill.DETAILS -> PhoneStatus.shown(this)
+                Pill.WHERE -> Locator.shown(this) + "\n\nBeim Fragen erscheint auf dem Omatelefon ein Hinweis."
+                Pill.EVENTS -> Events.recent(this, 20).removePrefix("Letzte Ereignisse:\n").ifEmpty { "Noch keine." }
+                null -> ""
+            }
+            if (panelText.text.toString() != t) panelText.text = t
         }
         refresher?.invoke()
         return root
     }
 
-    private fun familyMenu(anchor: View) {
-        val m = PopupMenu(this, anchor)
-        m.menu.add(0, 1, 0, "Wo ist ${omaName()}?")
-        m.menu.add(0, 2, 1, "Letzte Ereignisse")
-        m.menu.add(0, 3, 2, "Familie-Telefone")
-        m.menu.add(0, 4, 3, "Nach Updates suchen")
-        m.menu.add(0, 5, 4, "Einrichtung & Tests")
-        m.setOnMenuItemClickListener {
-            when (it.itemId) {
-                1 -> whereIs()
-                2 -> info("Letzte Ereignisse", Events.recent(this, 20).ifEmpty { "Noch keine." })
-                3 -> info("Familie-Telefone", Members.shown(this))
-                4 -> Actions.checkUpdates(this)
-                5 -> startActivity(Intent(this, SetupActivity::class.java))
-            }
-            true
-        }
-        m.show()
-    }
-
-    private fun omaName() = PhoneStatus.fields(this)?.get("name")?.takeIf { it.isNotBlank() } ?: "das Omatelefon"
-
-    private fun details() {
-        val ev = Events.recent(this, 5)
-        info(omaName().replaceFirstChar { it.uppercase() }, PhoneStatus.shown(this) + if (ev.isEmpty()) "" else "\n\n$ev")
-    }
-
-    /** „Wo ist Oma?“: asks (the Omatelefon shows a notice), then shows the answer as it arrives. */
-    private fun whereIs() {
+    private fun askWhere() {
         lifecycleScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching { Locator.request(this@HomeActivity) }.onFailure { DiagLog.e("Location request failed", it) }.isSuccess
             }
-            if (!ok) { Actions.toast(this@HomeActivity, "Omatelefon nicht erreichbar"); return@launch }
-            val d = AlertDialog.Builder(this@HomeActivity)
-                .setTitle("Wo ist ${omaName()}?")
-                .setMessage(Locator.shown(this@HomeActivity))
-                .setPositiveButton("Karte") { _, _ ->
-                    val i = Locator.mapIntent(this@HomeActivity)
-                    if (i == null) Actions.toast(this@HomeActivity, "Noch kein Standort")
-                    else runCatching { startActivity(i) }.onFailure { Actions.toast(this@HomeActivity, "Keine Karten-App gefunden") }
-                }
-                .setNeutralButton("Kopieren") { _, _ ->
-                    val t = Locator.copyText(this@HomeActivity)
-                    if (t == null) Actions.toast(this@HomeActivity, "Noch kein Standort") else {
-                        getSystemService(android.content.ClipboardManager::class.java)
-                            .setPrimaryClip(android.content.ClipData.newPlainText("Omatelefon", t))
-                        Actions.toast(this@HomeActivity, "Kopiert: $t")
-                    }
-                }
-                .setNegativeButton("Schließen", null)
-                .show()
-            while (d.isShowing) {
-                delay(2000)
-                d.setMessage(Locator.shown(this@HomeActivity))
-            }
+            Actions.toast(this@HomeActivity, if (ok) "Omatelefon wird gefragt …" else "Omatelefon nicht erreichbar")
+            refresher?.invoke()
         }
+    }
+
+    private fun copyPlace() {
+        val t = Locator.copyText(this) ?: return Actions.toast(this, "Noch kein Standort")
+        getSystemService(android.content.ClipboardManager::class.java)
+            .setPrimaryClip(android.content.ClipData.newPlainText("Omatelefon", t))
+        Actions.toast(this, "Kopiert: $t")
+    }
+
+    private fun openMap() {
+        val i = Locator.mapIntent(this) ?: return Actions.toast(this, "Noch kein Standort")
+        runCatching { startActivity(i) }.onFailure { Actions.toast(this, "Keine Karten-App gefunden") }
+    }
+
+    private fun pill(label: String, onClick: () -> Unit) = TextView(this).apply {
+        text = label; textSize = 17f
+        setPadding(px(18), px(10), px(18), px(10))
+        setOnClickListener { onClick() }
+    }
+
+    private fun stylePill(v: TextView, open: Boolean) {
+        v.background = GradientDrawable().apply {
+            cornerRadius = 100 * dp
+            if (open) setColor(Color.rgb(27, 94, 32)) else { setColor(Color.WHITE); setStroke(px(1), Color.rgb(27, 94, 32)) }
+        }
+        v.setTextColor(if (open) Color.WHITE else Color.rgb(27, 94, 32))
+    }
+
+    private fun smallButton(t: String, onClick: () -> Unit) = Button(this).apply {
+        text = t; isAllCaps = false; textSize = 15f
+        setOnClickListener { onClick() }
     }
 
     // --- Omatelefon ---
