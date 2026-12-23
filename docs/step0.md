@@ -462,3 +462,19 @@ see which area is viewed; the position itself stays on the phone. The
   notice there, as before (the Omatelefon has no map screen).
 - The location button (bottom left) only zooms so that all known positions
   are in view; it asks nobody.
+
+## Outing mode, labels, zoom (0.0.42–0.0.43)
+
+- On the map screen the Omatelefon is asked with „Ausflug: Omatelefon
+  verfolgen“ (`locate-request` with `outing=1`). The first such request
+  shows one notice there: „<Name> verfolgt den Standort für einen Ausflug.
+  Bis HH:MM (4 Stunden) wird er ohne weitere Hinweise geteilt.“ For those
+  4 hours, outing requests get no notice; a family phone with the map open
+  asks every 2 min. The Omatelefon's home screen shows „Ausflug: … bis
+  HH:MM“, and „…“ → „Ausflug beenden“ ends it early (an event goes to the
+  family). Requests from elsewhere („Wo ist …?“) still show a notice.
+- Location button: zooms to fit the accuracy circles, each counted as at
+  least 20 m, so the map never zooms in closer than that.
+- Names are always shown above the markers.
+- One-finger zoom: tap, then tap again, hold and slide (down zooms in, up
+  zooms out); a second tap without sliding zooms in one step.

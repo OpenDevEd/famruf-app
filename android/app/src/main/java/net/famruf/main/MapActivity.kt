@@ -52,7 +52,10 @@ import org.osmdroid.views.overlay.Polygon
  */
 class MapActivity : AppCompatActivity() {
 
-    companion object { private const val REQ_LOCATION = 30 }
+    companion object {
+        private const val REQ_LOCATION = 30
+        private const val MIN_RADIUS_M = 20.0
+    }
 
     private lateinit var map: MapView
     private lateinit var info: TextView
@@ -61,6 +64,8 @@ class MapActivity : AppCompatActivity() {
     private var lastSent = 0L
     private var fitted = false
     private var ticker: Job? = null
+    private var askButton: Button? = null
+    private var lastAsk = 0L
     private val dp get() = resources.displayMetrics.density
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(this) }
     private val callback = object : LocationCallback() {
@@ -84,7 +89,10 @@ class MapActivity : AppCompatActivity() {
             osmdroidBasePath = java.io.File(filesDir, "osmdroid")
             osmdroidTileCache = java.io.File(cacheDir, "osmdroid-tiles")
         }
-        map = MapView(this).apply {
+        map = object : MapView(this) {
+            override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean =
+                oneFingerZoom(ev) || super.dispatchTouchEvent(ev)
+        }.apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             controller.setZoom(15.0)
@@ -115,7 +123,7 @@ class MapActivity : AppCompatActivity() {
             setPadding(px(18), 0, px(18), 0)
             elevation = 6 * dp
             setOnClickListener { askOma() }
-        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px(52), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        }.also { askButton = it }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px(52), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
             .apply { setMargins(0, 0, 0, px(44)) })
         root.addView(round(R.drawable.ic_call, "Anrufen", Color.rgb(27, 94, 32), 84, white = true) { Actions.call(this) },
             FrameLayout.LayoutParams(px(84), px(84), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, px(20), px(28)) })
@@ -129,7 +137,15 @@ class MapActivity : AppCompatActivity() {
         super.onResume()
         map.onResume()
         startOwnLocation()
-        ticker = lifecycleScope.launch { while (true) { delay(3000); draw() } }
+        ticker = lifecycleScope.launch {
+            while (true) {
+                delay(3000)
+                draw()
+                // During an outing the map keeps asking the Omatelefon (silently there).
+                if (Locator.outingActive(this@MapActivity) &&
+                    System.currentTimeMillis() - lastAsk >= Locator.OUTING_EVERY_MIN * 60_000) askOma(quiet = true)
+            }
+        }
     }
 
     override fun onPause() {
@@ -175,6 +191,7 @@ class MapActivity : AppCompatActivity() {
     private fun draw() {
         val now = System.currentTimeMillis()
         val others = Positions.recent(this)
+        askButton?.text = if (Locator.outingActive(this)) "Ausflug bis ${Locator.timeOf(Locator.outingUntil(this))}" else "Ausflug: Omatelefon verfolgen"
         info.text = buildString {
             append(Locator.shown(this@MapActivity).lineSequence()
                 .filter { it.startsWith("Standort") || it.startsWith("Plus Code") }.joinToString("\n"))
@@ -193,6 +210,7 @@ class MapActivity : AppCompatActivity() {
                 outlinePaint.strokeWidth = 2 * dp
                 setOnClickListener { _, _, _ -> false }
             }
+            drawn += Label(pt.label, pt.p, pt.color)
             drawn += Marker(map).apply {
                 position = pt.p
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
@@ -206,24 +224,39 @@ class MapActivity : AppCompatActivity() {
         if (!fitted && points().isNotEmpty()) { fitted = true; fitAll() }
     }
 
-    /** Zoom so that every known position is in view; asks nobody. */
+    /**
+     * Zoom so that every accuracy circle is in view; asks nobody. Each circle
+     * counts as at least [MIN_RADIUS_M] metres, so the map never zooms in
+     * closer than that.
+     */
     private fun fitAll() {
-        val pts = points().map { it.p }
-        when {
-            pts.isEmpty() -> Actions.toast(this, "Noch keine Standorte")
-            pts.size == 1 -> { map.controller.setZoom(16.0); map.controller.setCenter(pts[0]) }
-            else -> map.post {
-                map.zoomToBoundingBox(BoundingBox.fromGeoPoints(pts).increaseByScale(1.4f), true, px(48))
-            }
+        val pts = points()
+        if (pts.isEmpty()) { Actions.toast(this, "Noch keine Standorte"); return }
+        var north = -90.0; var south = 90.0; var east = -180.0; var west = 180.0
+        for (pt in pts) {
+            val r = maxOf(pt.acc, MIN_RADIUS_M)
+            val dLat = r / 111_320.0
+            val dLon = r / (111_320.0 * Math.cos(Math.toRadians(pt.p.latitude)).coerceAtLeast(0.01))
+            north = maxOf(north, pt.p.latitude + dLat); south = minOf(south, pt.p.latitude - dLat)
+            east = maxOf(east, pt.p.longitude + dLon); west = minOf(west, pt.p.longitude - dLon)
         }
+        map.post { map.zoomToBoundingBox(BoundingBox(north, east, south, west), true, px(56)) }
     }
 
-    private fun askOma() {
+    /** An outing request: the first shows one notice on the Omatelefon, then none for 4 hours. */
+    private fun askOma(quiet: Boolean = false) {
+        lastAsk = System.currentTimeMillis()
+        val first = !Locator.outingActive(this)
         lifecycleScope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching { Locator.request(this@MapActivity) }.onFailure { DiagLog.e("Location request failed", it) }.isSuccess
+                runCatching { Locator.request(this@MapActivity, outing = true) }.onFailure { DiagLog.e("Location request failed", it) }.isSuccess
             }
-            Actions.toast(this@MapActivity, if (ok) "Omatelefon wird gefragt … (es zeigt dort einen Hinweis)" else "Omatelefon nicht erreichbar")
+            if (!quiet) Actions.toast(this@MapActivity, when {
+                !ok -> "Omatelefon nicht erreichbar"
+                first -> "Ausflug: das Omatelefon zeigt einen Hinweis und teilt den Standort " +
+                    "${Locator.OUTING_H} Stunden lang alle ${Locator.OUTING_EVERY_MIN} min, solange die Karte offen ist"
+                else -> "Omatelefon wird gefragt …"
+            })
         }
     }
 
@@ -241,6 +274,67 @@ class MapActivity : AppCompatActivity() {
             elevation = 6 * dp
             setOnClickListener { onClick() }
         }
+
+    // One-finger zoom (0.0.42): tap, then tap again and hold, and slide: down zooms in, up zooms out.
+    // A second tap without sliding zooms in one step, as a double tap does.
+    private var lastUpAt = 0L
+    private var lastUpX = 0f
+    private var lastUpY = 0f
+    private var zooming = false
+    private var zoomStartY = 0f
+    private var zoomStart = 0.0
+    private var zoomMoved = false
+
+    private fun oneFingerZoom(ev: android.view.MotionEvent): Boolean {
+        if (ev.pointerCount > 1) { zooming = false; return false }
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                val near = Math.hypot((ev.x - lastUpX).toDouble(), (ev.y - lastUpY).toDouble()) < 48 * dp
+                if (ev.eventTime - lastUpAt < 300 && near) {
+                    zooming = true; zoomMoved = false; zoomStartY = ev.y; zoomStart = map.zoomLevelDouble
+                    return true
+                }
+            }
+            android.view.MotionEvent.ACTION_MOVE -> if (zooming) {
+                val dy = ev.y - zoomStartY
+                if (Math.abs(dy) > 8 * dp) zoomMoved = true
+                if (zoomMoved) map.controller.setZoom((zoomStart + dy / (120 * dp))
+                    .coerceIn(map.minZoomLevel, map.maxZoomLevel))
+                return true
+            }
+            android.view.MotionEvent.ACTION_UP -> {
+                if (zooming) {
+                    zooming = false; lastUpAt = 0
+                    if (!zoomMoved) map.controller.zoomIn()
+                    return true
+                }
+                lastUpAt = ev.eventTime; lastUpX = ev.x; lastUpY = ev.y
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> zooming = false
+        }
+        return false
+    }
+
+    /** A name that is always shown above the marker (0.0.42), not only when tapped. */
+    private inner class Label(val text: String, val p: GeoPoint, val color: Int) : Overlay() {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 15 * dp; this.color = Color.WHITE; typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        private val bg = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        private val pt = android.graphics.Point()
+
+        override fun draw(canvas: android.graphics.Canvas, mapView: MapView, shadow: Boolean) {
+            if (shadow) return
+            mapView.projection.toPixels(p, pt)
+            val w = paint.measureText(text)
+            val padX = 8 * dp; val padY = 5 * dp
+            val bottom = pt.y - 44 * dp // above the marker pin
+            val top = bottom - paint.textSize - 2 * padY
+            val rect = android.graphics.RectF(pt.x - w / 2 - padX, top, pt.x + w / 2 + padX, bottom)
+            canvas.drawRoundRect(rect, 8 * dp, 8 * dp, bg)
+            canvas.drawText(text, pt.x - w / 2, bottom - padY - paint.descent(), paint)
+        }
+    }
 
     private fun c(id: Int) = ContextCompat.getColor(this, id)
 

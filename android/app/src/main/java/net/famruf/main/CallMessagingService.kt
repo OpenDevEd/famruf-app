@@ -29,7 +29,8 @@ class CallMessagingService : FirebaseMessagingService() {
             if (Config.role(this) != Config.Role.CALLEE) return
             val by = Locator.requester(data)
             // The fall-detection service keeps the process alive while the location is found.
-            Thread { runCatching { Locator.answer(applicationContext, by) }
+            val outing = Locator.isOuting(data)
+            Thread { runCatching { Locator.answer(applicationContext, by, outing) }
                 .onFailure { DiagLog.e("Location answer failed", it) } }.start()
             return
         }

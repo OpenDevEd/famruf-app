@@ -36,22 +36,51 @@ object Locator {
     private const val CHANNEL_INFO = "location_info_v1"
     private const val KEY_ASKED_BY = "asked_by"
     private const val KEY_ASKED_AT = "asked_at"
+    private const val KEY_OUTING_UNTIL = "outing_until"
     private const val ID_ASKED = 0x3200
     private const val ID_ANSWER = 0x3201
 
     // --- Family phone ---
 
-    /** Blocking (network). */
-    fun request(ctx: Context) {
+    /**
+     * Blocking (network). [outing]: from the map screen (0.0.42): the first
+     * such request starts an outing on the Omatelefon (one notice, then
+     * [OUTING_H] hours without further notices); while it lasts, the map
+     * asks again every [OUTING_EVERY_MIN] minutes.
+     */
+    fun request(ctx: Context, outing: Boolean = false) {
         val by = Config.name(ctx).ifBlank { Build.MODEL }
         val sent = System.currentTimeMillis().toString()
+        val fields = mapOf("by" to by) + if (outing) mapOf("outing" to "1") else emptyMap()
         val data = CheckIn.key?.let {
-            mapOf("type" to "locate-request", "sealed" to SealedStatus.seal(mapOf("by" to by), it), "sent" to sent)
-        } ?: mapOf("type" to "locate-request", "by" to by, "sent" to sent)
+            mapOf("type" to "locate-request", "sealed" to SealedStatus.seal(fields, it), "sent" to sent)
+        } ?: (mapOf("type" to "locate-request", "sent" to sent) + fields)
         FcmSender.send(Config.topic(ctx), data)
-        prefs(ctx).edit().putLong(KEY_ASKED, System.currentTimeMillis()).apply()
-        DiagLog.i("Location requested from the Omatelefon")
+        val now = System.currentTimeMillis()
+        prefs(ctx).edit().putLong(KEY_ASKED, now).apply()
+        if (outing && outingUntil(ctx) < now) prefs(ctx).edit().putLong(KEY_OUTING_UNTIL, now + TimeUnit.HOURS.toMillis(OUTING_H)).apply()
+        DiagLog.i("Location requested from the Omatelefon" + if (outing) " (outing)" else "")
     }
+
+    const val OUTING_H = 4L
+    const val OUTING_EVERY_MIN = 2L
+
+    /** Until when the outing runs (on either phone); 0 or past if none. */
+    fun outingUntil(ctx: Context): Long = prefs(ctx).getLong(KEY_OUTING_UNTIL, 0)
+
+    fun outingActive(ctx: Context) = outingUntil(ctx) > System.currentTimeMillis()
+
+    /** Omatelefon: end the outing early; the next request shows a notice again. */
+    fun endOuting(ctx: Context) {
+        prefs(ctx).edit().putLong(KEY_OUTING_UNTIL, 0).apply()
+        DiagLog.i("Outing ended on the Omatelefon")
+        Events.report(ctx, "outing-ended", "Ausflug auf dem Omatelefon beendet: der Standort wird wieder nur mit Hinweis geteilt", problem = false)
+    }
+
+    /** Family phone: the request counted for an outing that the Omatelefon ended; forget it. */
+    fun forgetOuting(ctx: Context) = prefs(ctx).edit().putLong(KEY_OUTING_UNTIL, 0).apply()
+
+    fun timeOf(at: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
 
     fun received(ctx: Context, data: Map<String, String>) {
         val f = data["sealed"]?.let { s ->
@@ -131,12 +160,25 @@ object Locator {
     // --- Omatelefon ---
 
     /** Who asked, from a (possibly sealed) request. */
-    fun requester(data: Map<String, String>): String =
-        data["sealed"]?.let { s -> CheckIn.key?.let { SealedStatus.open(s, it) }?.get("by") } ?: data["by"] ?: ""
+    fun requester(data: Map<String, String>): String = requestFields(data)["by"] ?: ""
+
+    /** Whether the request comes from the map screen (an outing). */
+    fun isOuting(data: Map<String, String>): Boolean = requestFields(data)["outing"] == "1"
+
+    private fun requestFields(data: Map<String, String>): Map<String, String> =
+        data["sealed"]?.let { s -> CheckIn.key?.let { SealedStatus.open(s, it) } } ?: data
 
     /** A family phone asked. Blocking (location up to ~30 s, then network); call off the main thread. */
-    fun answer(ctx: Context, by: String) {
-        showAsked(ctx, by)
+    fun answer(ctx: Context, by: String, outing: Boolean = false) {
+        val now = System.currentTimeMillis()
+        when {
+            outing && outingActive(ctx) -> DiagLog.i("Location requested during the outing (no notice)")
+            outing -> {
+                prefs(ctx).edit().putLong(KEY_OUTING_UNTIL, now + TimeUnit.HOURS.toMillis(OUTING_H)).apply()
+                showAsked(ctx, by, outingUntil(ctx))
+            }
+            else -> showAsked(ctx, by)
+        }
         val fields = Activities.fields(ctx).toMutableMap()
         fields += mapOf(
             "type" to "location",
@@ -192,13 +234,18 @@ object Locator {
         Build.VERSION.SDK_INT < 28 || ctx.getSystemService(LocationManager::class.java).isLocationEnabled
 
     /** On the Omatelefon: who asked, so it is never done unseen. */
-    private fun showAsked(ctx: Context, by: String) {
+    private fun showAsked(ctx: Context, by: String, outingUntil: Long = 0) {
         val who = by.ifBlank { "Die Familie" }
         val shared = listOfNotNull(
             "Standort".takeIf { Config.locationSharing(ctx) },
             "Aktivität".takeIf { Config.activitySharing(ctx) })
-        val text = if (shared.isEmpty()) "$who hat nachgefragt, wann das Telefon zuletzt bewegt wurde (Standort und Aktivität sind nicht freigegeben)."
-            else "$who hat ${shared.joinToString(" und ")} abgefragt."
+        val text = when {
+            outingUntil > 0 && Config.locationSharing(ctx) -> "$who verfolgt den Standort für einen Ausflug. " +
+                "Bis ${timeOf(outingUntil)} (4 Stunden) wird er ohne weitere Hinweise geteilt. Beenden: „…“ → „Ausflug beenden“."
+            outingUntil > 0 -> "$who möchte den Standort für einen Ausflug verfolgen, aber er ist nicht freigegeben."
+            shared.isEmpty() -> "$who hat nachgefragt, wann das Telefon zuletzt bewegt wurde (Standort und Aktivität sind nicht freigegeben)."
+            else -> "$who hat ${shared.joinToString(" und ")} abgefragt."
+        }
         DiagLog.i("Location/activity requested by a family phone")
         prefs(ctx).edit().putString(KEY_ASKED_BY, who).putLong(KEY_ASKED_AT, System.currentTimeMillis()).apply()
         val n = NotificationCompat.Builder(ctx, channel(ctx))
@@ -216,6 +263,8 @@ object Locator {
 
     /** Omatelefon: „Paul hat um 10:42 nachgefragt“ for a day after a request; null otherwise. */
     fun lastAsked(ctx: Context): String? {
+        if (outingActive(ctx) && Config.locationSharing(ctx))
+            return "Ausflug: ${prefs(ctx).getString(KEY_ASKED_BY, "")} verfolgt den Standort bis ${timeOf(outingUntil(ctx))}."
         val at = prefs(ctx).getLong(KEY_ASKED_AT, 0)
         if (at == 0L || System.currentTimeMillis() - at > TimeUnit.DAYS.toMillis(1)) return null
         val what = listOfNotNull("Standort".takeIf { Config.locationSharing(ctx) },
