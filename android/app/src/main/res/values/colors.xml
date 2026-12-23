@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colours that follow the phone's light/dark mode (0.0.34). -->
+<resources>
+    <color name="page">#FFFFFF</color>
+    <color name="box_fill">#EEEEEE</color>
+    <color name="box_stroke">#9E9E9E</color>
+    <color name="muted">#616161</color>
+    <color name="pill_fill">#E8F5E9</color>
+    <color name="pill_text">#1B5E20</color>
+    <color name="notice_fill">#E8F0FE</color>
+    <color name="banner_fill">#FFE0B2</color>
+    <color name="banner_text">#000000</color>
+    <color name="tab_on">#C8E6C9</color>
+    <color name="ok_text">#1B5E20</color>
+    <color name="bad_text">#B71C1C</color>
+    <bool name="light_bars">true</bool>
+</resources>

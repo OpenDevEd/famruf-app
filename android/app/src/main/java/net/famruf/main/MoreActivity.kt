@@ -123,12 +123,11 @@ class MoreActivity : AppCompatActivity() {
             install.visibility = if (Updater.needsConfirm(this)) View.VISIBLE else View.GONE
             oma.text = PhoneStatus.shown(this)
         }
-        Actions.checkUpdates(this)
     }
 
     private fun heading(t: String) = text(t, 20f, bold = true).apply { setPadding(0, px(8), 0, px(4)) }
 
-    private fun note(t: String) = text(t, 14f).apply { setTextColor(Color.DKGRAY) }
+    private fun note(t: String) = text(t, 14f).apply { setTextColor(androidx.core.content.ContextCompat.getColor(this@MoreActivity, R.color.muted)) }
 
     private fun text(t: String, size: Float, bold: Boolean = false) = TextView(this).apply {
         text = t; textSize = size; if (bold) typeface = Typeface.DEFAULT_BOLD

@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Famruf" parent="Theme.AppCompat.Light.NoActionBar">
+    <!-- Follows the phone's light/dark mode; colours in values(-night)/colors.xml. -->
+    <style name="Theme.Famruf" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="colorPrimary">#1B5E20</item>
         <item name="colorAccent">#1B5E20</item>
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:statusBarColor">@color/page</item>
+        <item name="android:navigationBarColor">@color/page</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
     </style>
 </resources>

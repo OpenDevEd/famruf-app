@@ -332,7 +332,7 @@ class SetupActivity : AppCompatActivity() {
             }
             row.addView(TextView(this).apply {
                 text = (if (c.ok) "●  " else "○  ") + c.label
-                setTextColor(if (c.ok) Color.rgb(27, 94, 32) else Color.rgb(183, 28, 28))
+                setTextColor(ContextCompat.getColor(this@SetupActivity, if (c.ok) R.color.ok_text else R.color.bad_text))
                 textSize = 16f
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })

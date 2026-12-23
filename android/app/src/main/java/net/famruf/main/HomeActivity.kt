@@ -88,12 +88,12 @@ class HomeActivity : AppCompatActivity() {
 
         val dot = text("●", 30f)
         val sentence = text("", 22f)
-        val age = text("", 16f).apply { setTextColor(Color.DKGRAY) }
+        val age = text("", 16f).apply { setTextColor(c(R.color.muted)) }
         val pills = mutableMapOf<Pill, TextView>()
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(16), px(12), px(16), px(12))
-            background = rounded(Color.rgb(245, 245, 245))
+            background = box()
         }
         val panelText = text("", 17f).apply { setTextIsSelectable(true) }
         val whereButtons = LinearLayout(this).apply {
@@ -113,7 +113,7 @@ class HomeActivity : AppCompatActivity() {
         val statusBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(16), px(14), px(16), px(14))
-            background = rounded(Color.rgb(245, 245, 245))
+            background = box()
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -157,7 +157,7 @@ class HomeActivity : AppCompatActivity() {
             val ageMin = if (at > 0) (System.currentTimeMillis() - at) / 60_000 else 0
             val light = Traffic.of(f, ageMin, BuildConfig.VERSION_CODE, CheckIn.STALE_MIN)
             dot.setTextColor(when (light.level) {
-                Traffic.Level.GREY -> Color.GRAY
+                Traffic.Level.GREY -> c(R.color.muted)
                 Traffic.Level.GREEN -> Color.rgb(46, 125, 50)
                 Traffic.Level.AMBER -> Color.rgb(239, 160, 0)
                 Traffic.Level.RED -> Color.rgb(198, 40, 40)
@@ -210,9 +210,9 @@ class HomeActivity : AppCompatActivity() {
     private fun stylePill(v: TextView, open: Boolean) {
         v.background = GradientDrawable().apply {
             cornerRadius = 100 * dp
-            if (open) setColor(Color.rgb(27, 94, 32)) else { setColor(Color.WHITE); setStroke(px(1), Color.rgb(27, 94, 32)) }
+            if (open) setColor(Color.rgb(27, 94, 32)) else { setColor(c(R.color.pill_fill)); setStroke(px(2), c(R.color.pill_text)) }
         }
-        v.setTextColor(if (open) Color.WHITE else Color.rgb(27, 94, 32))
+        v.setTextColor(if (open) Color.WHITE else c(R.color.pill_text))
     }
 
     private fun smallButton(t: String, onClick: () -> Unit) = Button(this).apply {
@@ -235,7 +235,7 @@ class HomeActivity : AppCompatActivity() {
         })
         val notice = text("", 17f).apply {
             setPadding(px(12), px(10), px(12), px(10))
-            background = rounded(Color.rgb(232, 240, 254))
+            background = rounded(c(R.color.notice_fill))
             visibility = View.GONE
         }
         root.addView(notice, lp(top = 12))
@@ -361,7 +361,7 @@ class HomeActivity : AppCompatActivity() {
     /** Shown only when this phone's update needs a tap (or is under way). */
     private fun updateBanner(large: Boolean): TextView = text("", if (large) 24f else 17f, bold = true).apply {
         setPadding(px(16), px(if (large) 20 else 12), px(16), px(if (large) 20 else 12))
-        background = rounded(Color.rgb(255, 224, 178))
+        background = rounded(c(R.color.banner_fill)); setTextColor(c(R.color.banner_text))
         visibility = View.GONE
         setOnClickListener { if (Updater.needsConfirm(this@HomeActivity)) Updater.confirmNow(this@HomeActivity) }
     }
@@ -408,9 +408,15 @@ class HomeActivity : AppCompatActivity() {
         setOnClickListener { onClick() }
     }
 
-    private fun rounded(color: Int, radiusDp: Int = 14) = GradientDrawable().apply {
+    private fun rounded(color: Int, radiusDp: Int = 14, stroke: Int? = null) = GradientDrawable().apply {
         setColor(color); cornerRadius = radiusDp * dp
+        if (stroke != null) setStroke(px(2), stroke)
     }
+
+    /** A box on the white page: grey fill and a visible grey border. */
+    private fun box() = rounded(c(R.color.box_fill), stroke = c(R.color.box_stroke))
+
+    private fun c(id: Int) = androidx.core.content.ContextCompat.getColor(this, id)
 
     private fun lp(top: Int = 0, bottom: Int = 0) =
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)

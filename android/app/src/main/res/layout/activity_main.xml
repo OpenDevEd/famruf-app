@@ -8,8 +8,11 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="16dp">
 
+        <!-- Same place as on the other „…“ tabs: no padding above the bar. -->
         <FrameLayout
             android:id="@+id/tabBar"
             android:layout_width="match_parent"
@@ -20,6 +23,9 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:paddingStart="4dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="8dp"
             android:text="Einrichtung &amp; Tests"
             android:textSize="26sp"
             android:textStyle="bold" />
@@ -36,7 +42,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:background="#FFF3E0"
+            android:background="@color/banner_fill"
+            android:textColor="@color/banner_text"
             android:padding="8dp"
             android:textSize="15sp"
             android:visibility="gone" />

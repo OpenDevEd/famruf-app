@@ -7,8 +7,6 @@ import com.google.firebase.FirebaseOptions
 class FamrufApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        // Always light: the screens use fixed light backgrounds, and dark text on them (0.0.33).
-        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO)
         DiagLog.init(this)
         CrashReporter.install(this)
         Events.checkVersion(this)

@@ -35,7 +35,7 @@ object Tabs {
             tooltipText = desc
             setPadding(px(12), px(12), px(12), px(12))
             layoutParams = LinearLayout.LayoutParams(px(60), px(60)).apply { leftMargin = px(4) }
-            background = if (on) GradientDrawable().apply { cornerRadius = 100 * dp; setColor(Color.rgb(200, 230, 201)) } else null
+            background = if (on) GradientDrawable().apply { cornerRadius = 100 * dp; setColor(androidx.core.content.ContextCompat.getColor(a, R.color.tab_on)) } else null
             setOnClickListener { click() }
         }
         row.addView(icon(R.drawable.ic_back, "Zurück", false) {
