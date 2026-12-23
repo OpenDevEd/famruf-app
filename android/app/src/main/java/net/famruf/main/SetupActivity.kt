@@ -46,6 +46,10 @@ class SetupActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.back.setOnClickListener {
+            if (isTaskRoot) startActivity(Intent(this, HomeActivity::class.java))
+            finish()
+        }
 
         binding.version.text = "Version ${BuildConfig.VERSION_NAME} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
         binding.pairing.setText(Config.pairing(this))
