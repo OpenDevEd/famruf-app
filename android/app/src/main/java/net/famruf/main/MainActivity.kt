@@ -142,6 +142,9 @@ class MainActivity : AppCompatActivity() {
 
         subscribe()
         CheckIn.schedule(this)
+        if (Config.role(this) == Config.Role.CALLER) lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { Members.sendIfDue(this@MainActivity) }.onFailure { DiagLog.w("Family report failed: ${it.message}") }
+        }
         if (Config.role(this) == Config.Role.CALLEE && Config.fallDetection(this) && !FallService.running) {
             FallService.start(this)
         }
@@ -317,10 +320,14 @@ class MainActivity : AppCompatActivity() {
             var text = msg
             if (Config.role(this@MainActivity) == Config.Role.CALLER && Config.fcmSendConfigured) {
                 val ok = withContext(Dispatchers.IO) {
-                    runCatching {
-                        FcmSender.send(Config.topic(this@MainActivity), mapOf(
-                            "type" to "status-request", "sent" to System.currentTimeMillis().toString()))
-                    }.onFailure { DiagLog.e("Status request failed", it) }.isSuccess
+                    val req = mapOf("type" to "status-request", "from" to Config.deviceId(this@MainActivity),
+                        "sent" to System.currentTimeMillis().toString())
+                    // The other family phones answer too, and this one reports itself.
+                    runCatching { FcmSender.send(Config.alarmTopic(this@MainActivity), req) }
+                        .onFailure { DiagLog.w("Status request to family phones failed: ${it.message}") }
+                    runCatching { Members.send(this@MainActivity, "request") }
+                    runCatching { FcmSender.send(Config.topic(this@MainActivity), req) }
+                        .onFailure { DiagLog.e("Status request failed", it) }.isSuccess
                 }
                 text += if (ok) "\nOmatelefon wird gefragt …" else "\nOmatelefon nicht erreichbar"
             }
@@ -461,7 +468,8 @@ class MainActivity : AppCompatActivity() {
         val family = Config.role(this) == Config.Role.CALLER
         binding.omaStatus.visibility = if (family) android.view.View.VISIBLE else android.view.View.GONE
         if (family) binding.omaStatus.text = PhoneStatus.shown(this) +
-            Events.recent(this).let { if (it.isEmpty()) "" else "\n\n$it" }
+            Events.recent(this).let { if (it.isEmpty()) "" else "\n\n$it" } +
+            "\n\n" + Members.shown(this)
         binding.locateBox.visibility = if (family) android.view.View.VISIBLE else android.view.View.GONE
         if (family) binding.locationInfo.text = Locator.shown(this)
         val callee = Config.role(this) == Config.Role.CALLEE

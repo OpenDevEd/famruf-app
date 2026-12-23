@@ -361,3 +361,21 @@ updates; low battery use, since the phone's motion chip does the work).
 - Recognition is a guess: a bumpy bus ride can look like walking, short
   trips may be missed, changes arrive with a delay of up to a few minutes,
   and it describes the phone, not the person.
+
+## Family phones in the list (0.0.28)
+
+Family phones now report themselves to each other, so each one lists every
+phone in the network, not only the Omatelefon.
+
+- A family phone sends a sealed `member` message to the family topic: at
+  app start and then at most once an hour (with the check-in watcher), and
+  when any family phone taps „Nach Updates suchen“. That request now goes to
+  the family topic too (with a random `from` id, so a phone ignores its own
+  request coming back).
+- Fields: `id` (random per install, `Config.deviceId`), `name`, `model`,
+  `versionName`, `versionCode`, `battery`, `charging`, `update`, `sent`.
+- Each family phone keeps the latest report per id and drops phones not
+  heard from for 30 days. The list („Familie-Telefone“) shows this phone
+  first, then the others with the time of their last report.
+- The Omatelefon does not receive these reports: it listens only on its
+  own topic.

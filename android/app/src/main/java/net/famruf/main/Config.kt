@@ -49,6 +49,10 @@ object Config {
     fun setFallDetection(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean(KEY_FALL, on).apply()
 
     /** Name of the person who carries this phone, spoken in alarms („Oma ist gestürzt“). Empty: unnamed. */
+    /** Random id of this install, to tell the family phones apart. */
+    fun deviceId(ctx: Context): String = prefs(ctx).getString("device_id", null)
+        ?: java.util.UUID.randomUUID().toString().also { prefs(ctx).edit().putString("device_id", it).apply() }
+
     fun name(ctx: Context): String = prefs(ctx).getString(KEY_NAME, "")!!
 
     fun setName(ctx: Context, name: String) = prefs(ctx).edit().putString(KEY_NAME, name).apply()

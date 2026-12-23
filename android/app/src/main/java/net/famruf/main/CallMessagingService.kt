@@ -37,11 +37,21 @@ class CallMessagingService : FirebaseMessagingService() {
             if (Config.role(this) == Config.Role.CALLER) Events.received(this, data)
             return
         }
+        if (data["type"] == "member") {
+            if (Config.role(this) == Config.Role.CALLER) Members.received(this, data)
+            return
+        }
         if (data["type"] == "crash") {
             if (Config.role(this) == Config.Role.CALLER) CrashReporter.received(this, data)
             return
         }
         if (data["type"] == "status-request") {
+            if (Config.role(this) == Config.Role.CALLER) {
+                // Another family phone asks: report this one (not our own request coming back).
+                if (data["from"] != Config.deviceId(this)) runCatching { Members.send(this, "request") }
+                    .onFailure { DiagLog.e("Family report failed", it) }
+                return
+            }
             if (Config.role(this) != Config.Role.CALLEE) return
             DiagLog.i("Status requested by a family phone")
             runCatching { CheckIn.send(this, "request") }
