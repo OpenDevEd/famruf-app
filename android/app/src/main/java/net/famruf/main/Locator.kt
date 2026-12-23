@@ -94,6 +94,7 @@ object Locator {
             else -> lines += "Standort: nicht gefunden (${f["error"]})"
         }
         lines += movedLine(f["moved"]?.toLongOrNull() ?: 0, f["fall"], now)
+        Activities.line(f)?.let { lines += it }
         f["answeredAt"]?.toLongOrNull()?.let { lines += "Antwort ${ago(it, now)}" }
         return waiting + lines.joinToString("\n")
     }
@@ -134,7 +135,8 @@ object Locator {
     /** A family phone asked. Blocking (location up to ~30 s, then network); call off the main thread. */
     fun answer(ctx: Context, by: String) {
         showAsked(ctx, by)
-        val fields = mutableMapOf(
+        val fields = Activities.fields(ctx).toMutableMap()
+        fields += mapOf(
             "type" to "location",
             "moved" to Movement.lastMoved(ctx).toString(),
             "fall" to if (Config.fallDetection(ctx)) "an" else "aus",
@@ -190,9 +192,11 @@ object Locator {
     /** On the Omatelefon: who asked, so it is never done unseen. */
     private fun showAsked(ctx: Context, by: String) {
         val who = by.ifBlank { "Die Familie" }
-        val sharing = Config.locationSharing(ctx)
-        val text = if (sharing) "$who hat Standort und Aktivität abgefragt."
-            else "$who hat die Aktivität abgefragt (Standort ist nicht freigegeben)."
+        val shared = listOfNotNull(
+            "Standort".takeIf { Config.locationSharing(ctx) },
+            "Aktivität".takeIf { Config.activitySharing(ctx) })
+        val text = if (shared.isEmpty()) "$who hat nachgefragt, wann das Telefon zuletzt bewegt wurde (Standort und Aktivität sind nicht freigegeben)."
+            else "$who hat ${shared.joinToString(" und ")} abgefragt."
         DiagLog.i("Location/activity requested by a family phone")
         val n = NotificationCompat.Builder(ctx, channel(ctx))
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)

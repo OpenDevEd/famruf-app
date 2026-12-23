@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
         private const val REQ_BASICS = 10
         private const val REQ_CALL_MIC = 11
         private const val REQ_LOCATION = 20
+        private const val REQ_ACTIVITY = 22
     }
 
     private lateinit var binding: ActivityMainBinding
@@ -96,6 +97,14 @@ class MainActivity : AppCompatActivity() {
             if (on && !Locator.hasPermission(this)) askLocation()
             refresh()
         }
+        binding.activitySwitch.isChecked = Config.activitySharing(this)
+        binding.activitySwitch.setOnCheckedChangeListener { _, on ->
+            Config.setActivitySharing(this, on)
+            DiagLog.i("Activity sharing switched ${if (on) "on" else "off"} by hand")
+            if (on && !Activities.hasPermission(this)) askActivity()
+            Activities.sync(this)
+            refresh()
+        }
         binding.locateButton.setOnClickListener {
             lifecycleScope.launch {
                 val ok = withContext(Dispatchers.IO) {
@@ -136,6 +145,10 @@ class MainActivity : AppCompatActivity() {
         if (Config.role(this) == Config.Role.CALLEE && Config.fallDetection(this) && !FallService.running) {
             FallService.start(this)
         }
+    }
+
+    private fun askActivity() {
+        if (Build.VERSION.SDK_INT >= 29) requestPermissions(arrayOf(Activities.permission()), REQ_ACTIVITY)
     }
 
     /** Location: first „while using“, then „always“ (Android asks in two steps). */
@@ -398,6 +411,9 @@ class MainActivity : AppCompatActivity() {
                 startSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
             }
         }
+        if (callee && Config.activitySharing(this)) {
+            list += Check("Aktivität erlaubt („Körperliche Aktivität“)", Activities.hasPermission(this)) { askActivity() }
+        }
         return list
     }
 
@@ -450,6 +466,9 @@ class MainActivity : AppCompatActivity() {
         if (family) binding.locationInfo.text = Locator.shown(this)
         val callee = Config.role(this) == Config.Role.CALLEE
         binding.locationBox.visibility = if (callee) android.view.View.VISIBLE else android.view.View.GONE
+        val act = if (callee && Config.activitySharing(this)) Activities.line(Activities.fields(this)) else null
+        binding.activityInfo.visibility = if (act != null) android.view.View.VISIBLE else android.view.View.GONE
+        binding.activityInfo.text = act?.let { "Jetzt erkannt: ${it.removePrefix("Aktivität: ")}" } ?: ""
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -459,6 +478,7 @@ class MainActivity : AppCompatActivity() {
                 if (grantResults.getOrNull(i) == PackageManager.PERMISSION_GRANTED) "granted" else "denied")
         }
         refresh()
+        if (requestCode == REQ_ACTIVITY) Activities.sync(this)
         if (requestCode == REQ_LOCATION && Locator.hasForeground(this) && !Locator.hasBackground(this)) askLocation()
         if (requestCode == REQ_CALL_MIC) {
             if (granted(Manifest.permission.RECORD_AUDIO)) placeCall()

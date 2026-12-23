@@ -16,6 +16,9 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Activity recognition (0.0.27): off by default, see Activities.kt -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" android:maxSdkVersion="28" />
     <!-- Fall detection (step 0b): foreground service of type "health", which
          needs one of ACTIVITY_RECOGNITION, BODY_SENSORS or
          HIGH_SAMPLING_RATE_SENSORS (the last is granted at install). -->
@@ -90,6 +93,10 @@
 
         <receiver
             android:name=".UpdateStatusReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".ActivityReceiver"
             android:exported="false" />
 
         <service

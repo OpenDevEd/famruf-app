@@ -173,6 +173,24 @@
                 android:layout_height="wrap_content"
                 android:text="Die Familie kann den Standort dieses Telefons abfragen. Jede Abfrage wird hier als Mitteilung angezeigt. Ohne Freigabe sieht sie nur, wann das Telefon zuletzt bewegt wurde."
                 android:textSize="13sp" />
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/activitySwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Aktivität für die Familie freigeben"
+                android:textSize="18sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Das Telefon erkennt, ob es still liegt, zu Fuß, mit dem Fahrrad oder im Fahrzeug unterwegs ist. Nur die jetzige und die vorige Aktivität werden behalten und nur verschlüsselt an die Familie geschickt (mit der regelmäßigen Meldung und beim Orten)."
+                android:textSize="13sp" />
+            <TextView
+                android:id="@+id/activityInfo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="15sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <!-- Fall detection (step 0b), shown on the callee only -->

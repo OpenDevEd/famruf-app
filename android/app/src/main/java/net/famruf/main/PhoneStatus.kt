@@ -24,7 +24,7 @@ object PhoneStatus {
             FallService.running -> "an"
             else -> "an (läuft nicht!)"
         }
-        return mapOf(
+        return Activities.fields(ctx) + mapOf(
             "type" to "status",
             "versionName" to BuildConfig.VERSION_NAME,
             "versionCode" to BuildConfig.VERSION_CODE.toString(),
@@ -48,6 +48,7 @@ object PhoneStatus {
             append(" · Sturzerkennung ${data["fall"]}")
             append(" · ${data["model"]}")
             data["moved"]?.toLongOrNull()?.let { append("\n" + Locator.movedLine(it, data["fall"])) }
+            Activities.line(data)?.let { append("\n$it") }
             data["update"]?.takeIf { it.isNotBlank() }?.let { append("\nAuf dem Omatelefon: $it") }
         }
         // Time of sending if given (a delayed message is old news), never in the future.

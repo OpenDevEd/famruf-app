@@ -13,6 +13,7 @@ class FamrufApp : Application() {
         initFirebase()
         CallNotifier.createChannel(this)
         FallAlarm.createChannels(this)
+        Activities.sync(this)
     }
 
     /**

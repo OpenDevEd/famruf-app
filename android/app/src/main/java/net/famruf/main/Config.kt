@@ -58,5 +58,9 @@ object Config {
 
     fun setLocationSharing(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("location_sharing", on).apply()
 
+    fun activitySharing(ctx: Context): Boolean = prefs(ctx).getBoolean("activity_sharing", false)
+
+    fun setActivitySharing(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("activity_sharing", on).apply()
+
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

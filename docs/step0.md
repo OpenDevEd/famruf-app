@@ -338,3 +338,26 @@ quiet notice) update installed. If it has no network, the event waits and
 goes out with the next check-in. Family phones notify (loud for problems),
 write it to their log, and show the last three under the Omatelefon's
 status as „Letzte Ereignisse“; crash reports appear there too.
+
+## Activity (0.0.27)
+
+The Omatelefon can recognise what it is doing: still, on foot, running,
+cycling or in a vehicle (Google's activity recognition, transition
+updates; low battery use, since the phone's motion chip does the work).
+
+- Off by default: switch „Aktivität für die Familie freigeben“ on the
+  Omatelefon. It needs the permission „Körperliche Aktivität“ (in the
+  checklist when the switch is on). While it is off nothing is recorded,
+  and switching it off deletes what was kept.
+- Only the current and the previous activity are kept, each with its start
+  time: a state, not a trace. The Omatelefon shows it under the switch
+  („Jetzt erkannt: …“), so the person sees what would be shared.
+- It leaves the phone only sealed, in the regular check-in and in the
+  answer to „Omatelefon orten“ (fields `act`, `actSince`, `actPrev`,
+  `actPrevSince`; `act` is `off` or `permission` when there is nothing to
+  report). Each request is shown on the Omatelefon as a notification.
+- Family phones show „Aktivität: zu Fuß seit … · davor still seit …“.
+  Older Omatelefon versions send no `act`; then the line is left out.
+- Recognition is a guess: a bumpy bus ride can look like walking, short
+  trips may be missed, changes arrive with a delay of up to a few minutes,
+  and it describes the phone, not the person.
