@@ -169,9 +169,6 @@ class CheckInSendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
 class CheckInWatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         CheckIn.checkStale(applicationContext)
-        withContext(Dispatchers.IO) {
-            runCatching { Members.sendIfDue(applicationContext) }.onFailure { DiagLog.w("Family report failed: ${it.message}") }
-        }
         return Result.success()
     }
 }

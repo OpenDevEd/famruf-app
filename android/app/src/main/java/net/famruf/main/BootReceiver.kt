@@ -15,6 +15,13 @@ class BootReceiver : BroadcastReceiver() {
             runCatching { FallService.start(ctx) }.onFailure { DiagLog.e("Fall detection restart failed", it) }
         }
         CheckIn.schedule(ctx)
+        if (Config.role(ctx) == Config.Role.CALLER && intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            val pending = goAsync()
+            Thread {
+                runCatching { Members.sendIfNewVersion(ctx) }.onFailure { DiagLog.w("Family report failed: ${it.message}") }
+                pending.finish()
+            }.start()
+        }
         if (Config.role(ctx) == Config.Role.CALLEE) {
             // After fall detection has started, so the report says „an“.
             val pending = goAsync()

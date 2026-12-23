@@ -1,7 +1,6 @@
 package net.famruf.main
 
 import android.content.Context
-import android.os.BatteryManager
 import android.os.Build
 import android.text.format.DateUtils
 import org.json.JSONObject
@@ -11,33 +10,30 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The family phones in the network (0.0.28). Each family phone reports
- * itself, sealed, to the family topic: on start, when „Nach Updates
- * suchen“ asks, and every [PERIOD_MIN] minutes. Every family phone keeps
+ * itself, sealed, to the family topic, only when it has been updated and
+ * when a family phone taps „Nach Updates suchen“: no regular reports, no
+ * battery (decided 23 Dec). Every family phone keeps
  * the latest report of each other one (keyed by a random id per install)
  * and lists them under the Omatelefon's status. Only the latest state is
  * kept; phones not heard from for [FORGET_DAYS] days are dropped.
  */
 object Members {
-    const val PERIOD_MIN = 60L
+    private const val TTL_S = 24 * 3600
     private const val FORGET_DAYS = 30L
     private const val PREFS = "famruf"
     private const val KEY = "members"
-    private const val KEY_LAST_SENT = "member_last_sent"
+    private const val KEY_REPORTED_VC = "member_reported_vc"
 
     /** This phone's own report. */
-    fun own(ctx: Context): Map<String, String> {
-        val bm = ctx.getSystemService(BatteryManager::class.java)
-        return mapOf(
+    fun own(ctx: Context): Map<String, String> =
+        mapOf(
             "id" to Config.deviceId(ctx),
             "name" to Config.name(ctx),
             "model" to Build.MODEL,
             "versionName" to BuildConfig.VERSION_NAME,
             "versionCode" to BuildConfig.VERSION_CODE.toString(),
-            "battery" to bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).toString(),
-            "charging" to if (bm.isCharging) "1" else "0",
             "update" to (Updater.state(ctx) ?: ""),
         )
-    }
 
     /** Blocking (network). Family phones only. */
     fun send(ctx: Context, reason: String) {
@@ -46,14 +42,14 @@ object Members {
         val now = System.currentTimeMillis()
         val fields = own(ctx) + mapOf("reason" to reason, "sent" to now.toString())
         FcmSender.send(Config.alarmTopic(ctx), mapOf("type" to "member", "sealed" to SealedStatus.seal(fields, k)),
-            ttlSeconds = (PERIOD_MIN * 60).toInt())
-        prefs(ctx).edit().putLong(KEY_LAST_SENT, now).apply()
+            ttlSeconds = TTL_S)
+        prefs(ctx).edit().putInt(KEY_REPORTED_VC, BuildConfig.VERSION_CODE).apply()
         DiagLog.i("Family phone reported to the others ($reason)")
     }
 
-    fun sendIfDue(ctx: Context) {
-        val last = prefs(ctx).getLong(KEY_LAST_SENT, 0)
-        if (System.currentTimeMillis() - last >= TimeUnit.MINUTES.toMillis(PERIOD_MIN - 1)) send(ctx, "periodic")
+    /** After an update (or the first start): report the new version once. Retried at the next start if offline. */
+    fun sendIfNewVersion(ctx: Context) {
+        if (prefs(ctx).getInt(KEY_REPORTED_VC, 0) != BuildConfig.VERSION_CODE) send(ctx, "update")
     }
 
     fun received(ctx: Context, data: Map<String, String>) {
@@ -66,7 +62,7 @@ object Members {
         val all = load(ctx)
         all.put(id, JSONObject(f + ("at" to at.toString())))
         save(ctx, all)
-        DiagLog.i("Family phone ${f["name"]?.ifBlank { null } ?: f["model"]}: ${f["versionName"]}, battery ${f["battery"]} %")
+        DiagLog.i("Family phone ${f["name"]?.ifBlank { null } ?: f["model"]}: ${f["versionName"]}")
     }
 
     /** The list for a family phone's screen: this phone first, then the others, newest first. */
@@ -85,8 +81,7 @@ object Members {
     private fun line(f: Map<String, String>, self: Boolean, at: Long, now: Long): String = buildString {
         val name = f["name"]?.takeIf { it.isNotBlank() }
         append(if (self) "Dieses Telefon" + (name?.let { " ($it)" } ?: "") else name ?: "Ohne Namen")
-        append(" · ${f["model"]} · Version ${f["versionName"]} · Akku ${f["battery"]} %")
-        if (f["charging"] == "1") append(" (lädt)")
+        append(" · ${f["model"]} · Version ${f["versionName"]}")
         if (!self) append(" · gemeldet " + DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS) +
             " (" + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at)) + ")")
         f["update"]?.takeIf { it.isNotBlank() }?.let { append("\n   Update: $it") }

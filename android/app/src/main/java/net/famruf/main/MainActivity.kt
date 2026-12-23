@@ -143,7 +143,7 @@ class MainActivity : AppCompatActivity() {
         subscribe()
         CheckIn.schedule(this)
         if (Config.role(this) == Config.Role.CALLER) lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { Members.sendIfDue(this@MainActivity) }.onFailure { DiagLog.w("Family report failed: ${it.message}") }
+            runCatching { Members.sendIfNewVersion(this@MainActivity) }.onFailure { DiagLog.w("Family report failed: ${it.message}") }
         }
         if (Config.role(this) == Config.Role.CALLEE && Config.fallDetection(this) && !FallService.running) {
             FallService.start(this)

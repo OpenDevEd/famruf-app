@@ -367,13 +367,14 @@ updates; low battery use, since the phone's motion chip does the work).
 Family phones now report themselves to each other, so each one lists every
 phone in the network, not only the Omatelefon.
 
-- A family phone sends a sealed `member` message to the family topic: at
-  app start and then at most once an hour (with the check-in watcher), and
-  when any family phone taps „Nach Updates suchen“. That request now goes to
+- A family phone sends a sealed `member` message to the family topic only
+  after it has been updated (once per version; retried at the next start
+  if it was offline) and when any family phone taps „Nach Updates
+  suchen“. No regular reports, no battery (0.0.29). That request now goes to
   the family topic too (with a random `from` id, so a phone ignores its own
   request coming back).
 - Fields: `id` (random per install, `Config.deviceId`), `name`, `model`,
-  `versionName`, `versionCode`, `battery`, `charging`, `update`, `sent`.
+  `versionName`, `versionCode`, `update`, `sent`.
 - Each family phone keeps the latest report per id and drops phones not
   heard from for 30 days. The list („Familie-Telefone“) shows this phone
   first, then the others with the time of their last report.
