@@ -84,7 +84,17 @@ class HomeActivity : AppCompatActivity() {
         val banner = updateBanner(large = false)
         root.addView(banner)
         val name = text("", 30f, bold = true)
-        root.addView(header(name) { startActivity(Intent(this, MoreActivity::class.java)) })
+        var onMap: () -> Unit = {}
+        val mapIcon = android.widget.ImageButton(this).apply {
+            setImageResource(R.drawable.ic_map)
+            contentDescription = "Wo ist …?"
+            tooltipText = "Wo ist …?"
+            background = null
+            setPadding(px(12), px(12), px(12), px(12))
+            layoutParams = LinearLayout.LayoutParams(px(60), px(60))
+            setOnClickListener { onMap() }
+        }
+        root.addView(header(name, mapIcon) { startActivity(Intent(this, MoreActivity::class.java)) })
 
         val dot = text("●", 30f)
         val sentence = text("", 22f)
@@ -109,6 +119,7 @@ class HomeActivity : AppCompatActivity() {
             openPill = if (openPill == p) null else p
             refresher?.invoke()
         }
+        onMap = { toggle(Pill.WHERE) }
 
         val statusBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -373,10 +384,11 @@ class HomeActivity : AppCompatActivity() {
         if (b.text != t) b.text = t
     }
 
-    private fun header(left: View, menu: (View) -> Unit): View = LinearLayout(this).apply {
+    private fun header(left: View, extra: View? = null, menu: (View) -> Unit): View = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         addView(left, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (extra != null) addView(extra)
         addView(TextView(context).apply {
             text = "…"; textSize = 32f; typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
