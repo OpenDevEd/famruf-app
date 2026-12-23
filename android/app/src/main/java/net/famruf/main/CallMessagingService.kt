@@ -37,6 +37,10 @@ class CallMessagingService : FirebaseMessagingService() {
             if (Config.role(this) == Config.Role.CALLER) Events.received(this, data)
             return
         }
+        if (data["type"] == "position") {
+            if (Config.role(this) == Config.Role.CALLER) Positions.received(this, data)
+            return
+        }
         if (data["type"] == "member") {
             if (Config.role(this) == Config.Role.CALLER) Members.received(this, data)
             return

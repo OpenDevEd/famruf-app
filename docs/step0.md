@@ -447,3 +447,18 @@ asks again (the Omatelefon shows a notice), and a round call button at the
 bottom right. Map tiles come from OpenStreetMap's servers, which therefore
 see which area is viewed; the position itself stays on the phone. The
 „Wo ist …?“ pill on the home screen stays as well.
+
+## Shared map (0.0.41)
+
+- The map shows the Omatelefon's latest known position (green), this phone
+  („Ich“, blue) and every other family phone that has the map open
+  (orange), each with its accuracy circle.
+- **Being on the map screen is the consent.** While it is open, the phone
+  sends its position every 30 s, sealed, to the family topic (`position`:
+  `id`, `name`, `lat`, `lon`, `acc`, `at`); the others show it without a
+  notice. It stops when the screen is left. Positions older than 15 min
+  are not shown; only the latest per phone is kept.
+- „Omatelefon fragen“ asks the Omatelefon for a fresh position; it shows a
+  notice there, as before (the Omatelefon has no map screen).
+- The location button (bottom left) only zooms so that all known positions
+  are in view; it asks nobody.
