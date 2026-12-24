@@ -157,9 +157,11 @@ class MapActivity : AppCompatActivity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = leave()
 
-    /** ← (and the system back): ends a running outing, then back to the home screen. */
+    /** ← (and the system back): this phone leaves the map (and the outing), back to the home screen. */
     private fun leave() {
-        if (OutingService.running || Locator.outingActive(this)) OutingService.stop(this, tellOma = true)
+        // Leaving the map leaves the outing (only for this phone); the others carry on.
+        if (OutingService.running || Locator.outingActive(this)) OutingService.leave(this)
+        else lifecycleScope.launch(Dispatchers.IO) { runCatching { Positions.sendLeave(this@MapActivity) } }
         finish()
     }
 
@@ -183,7 +185,8 @@ class MapActivity : AppCompatActivity() {
 
     private fun points(): List<Point> {
         val list = mutableListOf<Point>()
-        Locator.last(this)?.let { f ->
+        // The Omatelefon is on the map unless she has left the outing.
+        if (!Locator.omaLeft(this)) Locator.last(this)?.let { f ->
             val lat = f["lat"]?.toDoubleOrNull(); val lon = f["lon"]?.toDoubleOrNull()
             if (lat != null && lon != null) list += Point(omaName(), GeoPoint(lat, lon), f["acc"]?.toDoubleOrNull() ?: 0.0,
                 Color.rgb(27, 94, 32), Positions.OMA,

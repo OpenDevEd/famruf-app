@@ -25,9 +25,9 @@ import java.util.concurrent.Executors
  * the background or the screen is off. While it runs it sends this
  * phone's position every 30 s to the other family phones and asks the
  * Omatelefon every 2 min (silently there, after the one outing notice).
- * Shown as a persistent notification with „Beenden“; also ended by ← on
- * the map screen, by itself when the 4 hours are over, or when the
- * Omatelefon ends the outing. A toast says when it starts and stops.
+ * Shown as a persistent notification with „Beenden“ (leave); also left by
+ * ← on the map screen, and over after the 4 hours. Leaving affects only
+ * this phone. If the Omatelefon leaves, it is no longer asked.
  */
 class OutingService : Service() {
 
@@ -42,19 +42,19 @@ class OutingService : Service() {
                 .onFailure { DiagLog.e("Outing service could not start", it) }
         }
 
-        /** Ends the outing here and, if [tellOma], on the Omatelefon. */
-        fun stop(ctx: Context, tellOma: Boolean) {
+        /**
+         * This phone leaves the outing (0.0.48): its service stops and its pin
+         * disappears for the others. Nobody else is affected: the other family
+         * phones and the Omatelefon carry on.
+         */
+        fun leave(ctx: Context) {
             val was = running || Locator.outingActive(ctx)
             Locator.forgetOuting(ctx)
             if (was) Handler(Looper.getMainLooper()).post {
-                android.widget.Toast.makeText(ctx.applicationContext,
-                    if (tellOma) "Ausflug beendet" else "Ausflug beendet (vom Omatelefon)",
+                android.widget.Toast.makeText(ctx.applicationContext, "Du hast den Ausflug verlassen",
                     android.widget.Toast.LENGTH_LONG).show()
             }
-            if (tellOma) Thread {
-                runCatching { FcmSender.send(Config.topic(ctx), mapOf("type" to "outing-end")) }
-                    .onFailure { DiagLog.w("Outing end not sent: ${it.message}") }
-            }.start()
+            Thread { runCatching { Positions.sendLeave(ctx) }.onFailure { DiagLog.w("Leave not sent: ${it.message}") } }.start()
             if (running) ctx.startService(Intent(ctx, OutingService::class.java).setAction(ACTION_STOP))
         }
     }
@@ -75,6 +75,8 @@ class OutingService : Service() {
     private val askOma = object : Runnable {
         override fun run() {
             if (!Locator.outingActive(this@OutingService)) { DiagLog.i("Outing over"); end(); return }
+            // The Omatelefon has left the outing: the family phones carry on without asking her.
+            if (Locator.omaLeft(this@OutingService)) { handler.postDelayed(this, Locator.OUTING_EVERY_MIN * 60_000); return }
             io.execute { runCatching { Locator.request(this@OutingService, outing = true, auto = true) }
                 .onFailure { DiagLog.w("Outing request failed: ${it.message}") } }
             handler.postDelayed(this, Locator.OUTING_EVERY_MIN * 60_000)
@@ -137,10 +139,10 @@ class OutingService : Service() {
     }
 }
 
-/** „Beenden“ in the outing notification: ends it here and on the Omatelefon. */
+/** „Beenden“ in the outing notification: this phone leaves the outing. */
 class OutingStopReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        DiagLog.i("Outing ended from the notification")
-        OutingService.stop(ctx, tellOma = true)
+        DiagLog.i("Left the outing from the notification")
+        OutingService.leave(ctx)
     }
 }

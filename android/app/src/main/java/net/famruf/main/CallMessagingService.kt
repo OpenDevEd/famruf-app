@@ -33,7 +33,7 @@ class CallMessagingService : FirebaseMessagingService() {
             // An automatic outing request after the outing was ended here: do not start a new one.
             if (outing && Locator.isAuto(data) && !Locator.outingActive(this)) {
                 DiagLog.i("Automatic outing request ignored: no outing running")
-                Thread { runCatching { FcmSender.send(Config.alarmTopic(this), mapOf("type" to "outing-end")) } }.start()
+                Thread { runCatching { FcmSender.send(Config.alarmTopic(this), mapOf("type" to "outing-left")) } }.start()
                 return
             }
             Thread { runCatching { Locator.answer(applicationContext, by, outing) }
@@ -44,12 +44,12 @@ class CallMessagingService : FirebaseMessagingService() {
             if (Config.role(this) == Config.Role.CALLER) Events.received(this, data)
             return
         }
-        if (data["type"] == "outing-end") {
-            when (Config.role(this)) {
-                Config.Role.CALLEE -> Locator.endOuting(this, here = false)
-                Config.Role.CALLER -> { DiagLog.i("The Omatelefon ended the outing"); OutingService.stop(this, tellOma = false) }
-                Config.Role.NONE -> Unit
-            }
+        if (data["type"] == "outing-left") {
+            if (Config.role(this) == Config.Role.CALLER) { DiagLog.i("The Omatelefon left the outing"); Locator.setOmaLeft(this) }
+            return
+        }
+        if (data["type"] == "position-leave") {
+            if (Config.role(this) == Config.Role.CALLER) Positions.left(this, data)
             return
         }
         if (data["type"] == "position") {

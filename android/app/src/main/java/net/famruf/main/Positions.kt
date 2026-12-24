@@ -47,6 +47,27 @@ object Positions {
             ttlSeconds = PERIOD_S.toInt() * 2)
     }
 
+    /** Leaving the map or the outing: the others remove this phone's pin and track. */
+    fun sendLeave(ctx: Context) {
+        val k = CheckIn.key ?: return
+        if (!Config.fcmSendConfigured) return
+        FcmSender.send(Config.alarmTopic(ctx), mapOf("type" to "position-leave",
+            "sealed" to SealedStatus.seal(mapOf("id" to Config.deviceId(ctx)), k)))
+    }
+
+    fun left(ctx: Context, data: Map<String, String>) {
+        val k = CheckIn.key ?: return
+        val id = data["sealed"]?.let { SealedStatus.open(it, k) }?.get("id") ?: return
+        remove(ctx, id)
+        DiagLog.i("A family phone left the map")
+    }
+
+    fun remove(ctx: Context, id: String) = synchronized(this) {
+        val all = load(ctx); all.remove(id)
+        prefs(ctx).edit().putString(KEY, all.toString()).apply()
+        val tr = loadTracks(ctx); tr.remove(id); saveTracks(ctx, tr)
+    }
+
     fun received(ctx: Context, data: Map<String, String>) {
         val k = CheckIn.key ?: return
         val f = data["sealed"]?.let { SealedStatus.open(it, k) } ?: return

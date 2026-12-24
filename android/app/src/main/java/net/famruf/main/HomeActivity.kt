@@ -289,13 +289,13 @@ class HomeActivity : AppCompatActivity() {
         val m = PopupMenu(this, anchor)
         m.menu.add(0, 1, 0, "Was sieht die Familie?")
         if (Updater.needsConfirm(this)) m.menu.add(0, 2, 1, "Neue Version installieren")
-        if (Locator.outingActive(this)) m.menu.add(0, 4, 2, "Ausflug beenden")
+        if (Locator.outingActive(this)) m.menu.add(0, 4, 2, "Ausflug verlassen")
         m.menu.add(0, 3, 2, "Einstellungen")
         m.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> info("Was sieht die Familie?", shared())
                 2 -> Updater.confirmNow(this)
-                4 -> { Locator.endOuting(this); refresher?.invoke(); Actions.toast(this, "Ausflug beendet") }
+                4 -> { Locator.leaveOuting(this); refresher?.invoke(); Actions.toast(this, "Ausflug verlassen") }
                 3 -> dragToOpen()
             }
             true

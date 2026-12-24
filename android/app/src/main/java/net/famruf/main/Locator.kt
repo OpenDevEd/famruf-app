@@ -37,6 +37,7 @@ object Locator {
     private const val KEY_ASKED_BY = "asked_by"
     private const val KEY_ASKED_AT = "asked_at"
     private const val KEY_OUTING_UNTIL = "outing_until"
+    private const val KEY_OMA_LEFT = "oma_left_at"
     private const val ID_ASKED = 0x3200
     private const val ID_ANSWER = 0x3201
 
@@ -60,6 +61,7 @@ object Locator {
         val now = System.currentTimeMillis()
         prefs(ctx).edit().putLong(KEY_ASKED, now).apply()
         if (outing && outingUntil(ctx) < now) prefs(ctx).edit().putLong(KEY_OUTING_UNTIL, now + TimeUnit.HOURS.toMillis(OUTING_H)).apply()
+        if (outing && !auto) prefs(ctx).edit().putLong(KEY_OMA_LEFT, 0).apply() // asked by a person: she may rejoin
         DiagLog.i("Location requested from the Omatelefon" + if (outing) " (outing)" else "")
     }
 
@@ -72,17 +74,22 @@ object Locator {
     fun outingActive(ctx: Context) = outingUntil(ctx) > System.currentTimeMillis()
 
     /**
-     * Omatelefon: end the outing; the next request shows a notice again.
-     * [here]: ended on the Omatelefon itself, so the family phones are told
-     * (their outing service stops) and get an event.
+     * Omatelefon: leave the outing (0.0.48). She stops sharing; the family
+     * phones are told, stop asking her and take her off the map, and carry
+     * on with each other. A later tap on „Omatelefon verfolgen“ asks her
+     * again, with a notice.
      */
-    fun endOuting(ctx: Context, here: Boolean = true) {
+    fun leaveOuting(ctx: Context) {
         prefs(ctx).edit().putLong(KEY_OUTING_UNTIL, 0).apply()
-        DiagLog.i(if (here) "Outing ended on the Omatelefon" else "Outing ended by a family phone")
-        if (!here) return
-        Thread { runCatching { FcmSender.send(Config.alarmTopic(ctx), mapOf("type" to "outing-end")) } }.start()
-        Events.report(ctx, "outing-ended", "Ausflug auf dem Omatelefon beendet: der Standort wird wieder nur mit Hinweis geteilt", problem = false)
+        DiagLog.i("The Omatelefon left the outing")
+        Thread { runCatching { FcmSender.send(Config.alarmTopic(ctx), mapOf("type" to "outing-left")) } }.start()
+        Events.report(ctx, "outing-left", "Das Omatelefon hat den Ausflug verlassen: der Standort wird wieder nur mit Hinweis geteilt", problem = false)
     }
+
+    /** Family phone: the Omatelefon left the outing (until someone asks her again). */
+    fun setOmaLeft(ctx: Context) = prefs(ctx).edit().putLong(KEY_OMA_LEFT, System.currentTimeMillis()).apply()
+
+    fun omaLeft(ctx: Context): Boolean = prefs(ctx).getLong(KEY_OMA_LEFT, 0) > 0
 
     /** Family phone: the request counted for an outing that the Omatelefon ended; forget it. */
     fun forgetOuting(ctx: Context) = prefs(ctx).edit().putLong(KEY_OUTING_UNTIL, 0).apply()
@@ -254,7 +261,7 @@ object Locator {
             "Aktivität".takeIf { Config.activitySharing(ctx) })
         val text = when {
             outingUntil > 0 && Config.locationSharing(ctx) -> "$who verfolgt den Standort für einen Ausflug. " +
-                "Bis ${timeOf(outingUntil)} (4 Stunden) wird er ohne weitere Hinweise geteilt. Beenden: „…“ → „Ausflug beenden“."
+                "Bis ${timeOf(outingUntil)} (4 Stunden) wird er ohne weitere Hinweise geteilt. Verlassen: „…“ → „Ausflug verlassen“."
             outingUntil > 0 -> "$who möchte den Standort für einen Ausflug verfolgen, aber er ist nicht freigegeben."
             shared.isEmpty() -> "$who hat nachgefragt, wann das Telefon zuletzt bewegt wurde (Standort und Aktivität sind nicht freigegeben)."
             else -> "$who hat ${shared.joinToString(" und ")} abgefragt."
