@@ -95,6 +95,8 @@ object Locator {
             SealedStatus.open(s, k) ?: run { DiagLog.w("Location could not be opened"); return }
         } ?: data
         prefs(ctx).edit().putString(KEY_LOC, SealedStatus.encode(f)).putLong(KEY_ASKED, 0).apply()
+        val lat = f["lat"]?.toDoubleOrNull(); val lon = f["lon"]?.toDoubleOrNull()
+        if (lat != null && lon != null) Positions.addTrack(ctx, Positions.OMA, lat, lon, f["fixAt"]?.toLongOrNull() ?: System.currentTimeMillis())
         DiagLog.i("Location received (${f["error"] ?: "±${f["acc"]} m"})")
         val text = shown(ctx)
         val n = NotificationCompat.Builder(ctx, channel(ctx))
@@ -207,6 +209,7 @@ object Locator {
                     fields["lon"] = "%.6f".format(java.util.Locale.ROOT, loc.longitude)
                     fields["acc"] = loc.accuracy.toInt().toString()
                     fields["fixAt"] = loc.time.toString()
+                    fields += Positions.motion(loc)
                 }
             }
         }

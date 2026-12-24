@@ -72,6 +72,7 @@ class MapActivity : AppCompatActivity() {
         override fun onLocationResult(r: LocationResult) {
             val loc = r.lastLocation ?: return
             me = loc
+            if (!OutingService.running) Positions.addOwn(this@MapActivity, loc)
             draw()
             // During an outing the service sends; here only while the screen is open without one.
             if (!OutingService.running && System.currentTimeMillis() - lastSent >= Positions.PERIOD_S * 1000 - 2000) {
@@ -177,18 +178,21 @@ class MapActivity : AppCompatActivity() {
             .onFailure { DiagLog.w("Own location not available: ${it.message}") }
     }
 
-    private data class Point(val label: String, val p: GeoPoint, val acc: Double, val color: Int)
+    private data class Point(val label: String, val p: GeoPoint, val acc: Double, val color: Int, val id: String,
+                             val bearing: Float? = null, val speed: Float? = null)
 
     private fun points(): List<Point> {
         val list = mutableListOf<Point>()
         Locator.last(this)?.let { f ->
             val lat = f["lat"]?.toDoubleOrNull(); val lon = f["lon"]?.toDoubleOrNull()
             if (lat != null && lon != null) list += Point(omaName(), GeoPoint(lat, lon), f["acc"]?.toDoubleOrNull() ?: 0.0,
-                Color.rgb(27, 94, 32))
+                Color.rgb(27, 94, 32), Positions.OMA,
+                f["bearing"]?.toFloatOrNull(), f["speed"]?.toFloatOrNull())
         }
-        me?.let { list += Point("Ich", GeoPoint(it.latitude, it.longitude), it.accuracy.toDouble(), Color.rgb(21, 101, 192)) }
+        me?.let { list += Point("Ich", GeoPoint(it.latitude, it.longitude), it.accuracy.toDouble(), Color.rgb(21, 101, 192), Positions.OWN,
+            Positions.motion(it)["bearing"]?.toFloatOrNull(), Positions.motion(it)["speed"]?.toFloatOrNull()) }
         Positions.recent(this).forEach {
-            list += Point(it.name.ifBlank { "Familie" }, GeoPoint(it.lat, it.lon), it.acc, Color.rgb(230, 81, 0))
+            list += Point(it.name.ifBlank { "Familie" }, GeoPoint(it.lat, it.lon), it.acc, Color.rgb(230, 81, 0), it.id, it.bearing, it.speed)
         }
         return list
     }
@@ -209,7 +213,17 @@ class MapActivity : AppCompatActivity() {
         }
         drawn.forEach { map.overlays.remove(it) }
         drawn.clear()
+        val tracks = Positions.tracks(this)
         for (pt in points()) {
+            // The last 30 minutes as a line in the person's colour.
+            val tr = tracks[pt.id].orEmpty()
+            if (tr.size >= 2) drawn += org.osmdroid.views.overlay.Polyline(map).apply {
+                setPoints(tr.map { GeoPoint(it.lat, it.lon) } + pt.p)
+                outlinePaint.color = pt.color
+                outlinePaint.strokeWidth = 5 * dp
+                outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                setOnClickListener { _, _, _ -> false }
+            }
             if (pt.acc > 0) drawn += Polygon(map).apply {
                 points = Polygon.pointsAsCircle(pt.p, pt.acc)
                 fillPaint.color = Color.argb(40, Color.red(pt.color), Color.green(pt.color), Color.blue(pt.color))
@@ -217,7 +231,8 @@ class MapActivity : AppCompatActivity() {
                 outlinePaint.strokeWidth = 2 * dp
                 setOnClickListener { _, _, _ -> false }
             }
-            drawn += Label(pt.label, pt.p, pt.color)
+            val kmh = pt.speed?.let { " · ${Math.round(it * 3.6)} km/h" } ?: ""
+            drawn += Label(pt.label + kmh, pt.p, pt.color, pt.bearing)
             drawn += Marker(map).apply {
                 setOnMarkerClickListener { _, _ -> fit(listOf(pt)); true }
                 position = pt.p
@@ -328,7 +343,14 @@ class MapActivity : AppCompatActivity() {
     }
 
     /** A name that is always shown above the marker (0.0.42), not only when tapped. */
-    private inner class Label(val text: String, val p: GeoPoint, val color: Int) : Overlay() {
+    private inner class Label(val text: String, val p: GeoPoint, val color: Int, val bearing: Float? = null) : Overlay() {
+        private val arrow = android.graphics.Path().apply {
+            moveTo(0f, -16 * dp); lineTo(10 * dp, 10 * dp); lineTo(0f, 4 * dp); lineTo(-10 * dp, 10 * dp); close()
+        }
+        private val arrowFill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        private val arrowEdge = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = Color.WHITE; style = android.graphics.Paint.Style.STROKE; strokeWidth = 2 * dp
+        }
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 15 * dp; this.color = Color.WHITE; typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
@@ -345,6 +367,15 @@ class MapActivity : AppCompatActivity() {
             val rect = android.graphics.RectF(pt.x - w / 2 - padX, top, pt.x + w / 2 + padX, bottom)
             canvas.drawRoundRect(rect, 8 * dp, 8 * dp, bg)
             canvas.drawText(text, pt.x - w / 2, bottom - padY - paint.descent(), paint)
+            // Direction of travel: an arrow at the position, pointing the way (0° = north; the map is not rotated).
+            if (bearing != null) {
+                canvas.save()
+                canvas.translate(pt.x.toFloat(), pt.y.toFloat())
+                canvas.rotate(bearing)
+                canvas.drawPath(arrow, arrowFill)
+                canvas.drawPath(arrow, arrowEdge)
+                canvas.restore()
+            }
         }
     }
 

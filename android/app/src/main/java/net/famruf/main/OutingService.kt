@@ -66,6 +66,7 @@ class OutingService : Service() {
     private val callback = object : LocationCallback() {
         override fun onLocationResult(r: LocationResult) {
             val loc = r.lastLocation ?: return
+            Positions.addOwn(this@OutingService, loc)
             if (System.currentTimeMillis() - lastSent < Positions.PERIOD_S * 1000 - 2000) return
             lastSent = System.currentTimeMillis()
             io.execute { runCatching { Positions.send(this@OutingService, loc) }.onFailure { DiagLog.w("Position not sent: ${it.message}") } }
