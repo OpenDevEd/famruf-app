@@ -31,7 +31,7 @@ class MoreActivity : AppCompatActivity() {
 
     private enum class Page { EVENTS, LOGS, PHONES, UPDATES }
 
-    private var page = Page.EVENTS
+    private var page = Page.PHONES
     private lateinit var bar: android.widget.FrameLayout
     private lateinit var title: TextView
     private lateinit var body: LinearLayout
@@ -59,11 +59,12 @@ class MoreActivity : AppCompatActivity() {
         root.addView(ScrollView(this).apply { addView(body) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
-        show(when (Tabs.from(intent, Tabs.Tab.EVENTS)) {
+        show(when (Tabs.from(intent, Tabs.Tab.PHONES)) {
+            Tabs.Tab.EVENTS -> Page.EVENTS
             Tabs.Tab.LOGS -> Page.LOGS
             Tabs.Tab.PHONES -> Page.PHONES
             Tabs.Tab.UPDATES -> Page.UPDATES
-            else -> Page.EVENTS
+            else -> Page.PHONES
         })
     }
 
