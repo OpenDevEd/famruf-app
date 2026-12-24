@@ -102,7 +102,9 @@ object Actions {
     }
 
     /** This phone's update check; on a family phone also asks the Omatelefon and the other family phones. */
-    fun checkUpdates(a: AppCompatActivity) {
+    /** Checks for updates; the result goes to [onResult] (shown on the page), or a toast without one. */
+    fun checkUpdates(a: AppCompatActivity, onResult: ((String) -> Unit)? = null) {
+        onResult?.invoke("Suche läuft …")
         a.lifecycleScope.launch {
             val msg = withContext(Dispatchers.IO) {
                 runCatching { Updater.checkNow(a) }.getOrElse { DiagLog.e("Update check failed", it); "Fehler: ${it.message}" }
@@ -121,7 +123,7 @@ object Actions {
                 }
                 text += if (ok) "\nOmatelefon wird gefragt …" else "\nOmatelefon nicht erreichbar"
             }
-            toast(a, text)
+            if (onResult != null) onResult(text) else toast(a, text)
         }
     }
 

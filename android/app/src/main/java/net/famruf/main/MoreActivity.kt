@@ -199,7 +199,16 @@ class MoreActivity : AppCompatActivity() {
         body.addView(heading("Omatelefon"), lp(top = 24))
         val oma = text("", 17f)
         body.addView(oma)
-        body.addView(button("Nach Updates suchen") { Actions.checkUpdates(this) }, lp(top = 16))
+        val result = text("", 16f, bold = true)
+        body.addView(button("Nach Updates suchen") {
+            Actions.checkUpdates(this) { r ->
+                val at = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date())
+                result.text = if (r.endsWith("…") && !r.contains("\n")) r else "Ergebnis ($at):\n$r"
+                result.visibility = View.VISIBLE
+            }
+        }, lp(top = 16))
+        result.visibility = View.GONE
+        body.addView(result, lp(top = 8))
         body.addView(note("Sucht auf diesem Telefon und fragt das Omatelefon und die anderen Familie-Telefone."))
         refresher = {
             own.text = "Version ${BuildConfig.VERSION_NAME}" + (Updater.state(this)?.let { "\n$it" } ?: "")
