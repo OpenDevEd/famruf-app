@@ -200,12 +200,14 @@ class MapActivity : AppCompatActivity() {
         return list
     }
 
-    private fun omaName() = PhoneStatus.fields(this)?.get("name")?.takeIf { it.isNotBlank() } ?: "Omatelefon"
+    /** What Oma entered as the name on her phone (from her last location answer or status), else „Omatelefon“. */
+    private fun omaName() = Locator.last(this)?.get("name")?.takeIf { it.isNotBlank() }
+        ?: PhoneStatus.fields(this)?.get("name")?.takeIf { it.isNotBlank() } ?: "Omatelefon"
 
     private fun draw() {
         val now = System.currentTimeMillis()
         val others = Positions.recent(this)
-        askButton?.text = if (Locator.outingActive(this)) "Ausflug bis ${Locator.timeOf(Locator.outingUntil(this))}" else "Ausflug: Omatelefon verfolgen"
+        askButton?.text = if (Locator.outingActive(this)) "Ausflug bis ${Locator.timeOf(Locator.outingUntil(this))}" else "Ausflug: ${omaName()} verfolgen"
         info.text = buildString {
             append(Locator.shown(this@MapActivity).lineSequence()
                 .filter { it.startsWith("Standort") || it.startsWith("Plus Code") }.joinToString("\n"))
@@ -282,10 +284,10 @@ class MapActivity : AppCompatActivity() {
             // The outing runs in a service, also when the app is in the background; „Beenden“ in its notification.
             if (ok && !OutingService.running) OutingService.start(this@MapActivity)
             if (!quiet) Actions.toast(this@MapActivity, when {
-                !ok -> "Omatelefon nicht erreichbar"
-                first -> "Ausflug gestartet: das Omatelefon zeigt einen Hinweis. ${Locator.OUTING_H} Stunden lang wird es " +
+                !ok -> "${omaName()} nicht erreichbar"
+                first -> "Ausflug gestartet: ${omaName()} bekommt einen Hinweis. ${Locator.OUTING_H} Stunden lang wird es " +
                     "alle ${Locator.OUTING_EVERY_MIN} min gefragt, auch im Hintergrund. Beenden in der Mitteilung."
-                else -> "Omatelefon wird gefragt …"
+                else -> "${omaName()} wird gefragt …"
             })
         }
     }

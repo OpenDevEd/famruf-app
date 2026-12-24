@@ -79,7 +79,7 @@ object Positions {
             prefs(ctx).edit().putString(KEY, all.toString()).apply()
         }
         val lat = f["lat"]?.toDoubleOrNull(); val lon = f["lon"]?.toDoubleOrNull()
-        if (lat != null && lon != null) addTrack(ctx, id, lat, lon, f["at"]?.toLongOrNull() ?: System.currentTimeMillis())
+        if (lat != null && lon != null) addTrack(ctx, id, lat, lon, f["at"]?.toLongOrNull() ?: System.currentTimeMillis(), f["name"] ?: "")
     }
 
     /** The other family phones' recent positions. */
@@ -106,7 +106,8 @@ object Positions {
     data class TrackPoint(val lat: Double, val lon: Double, val at: Long)
 
     /** Adds a point to [id]'s track and drops everything older than 30 min. */
-    fun addTrack(ctx: Context, id: String, lat: Double, lon: Double, at: Long) = synchronized(this) {
+    fun addTrack(ctx: Context, id: String, lat: Double, lon: Double, at: Long, name: String = "") = synchronized(this) {
+        Traces.record(ctx, id, name, lat, lon, at)
         val all = loadTracks(ctx)
         val arr = all.optJSONArray(id) ?: org.json.JSONArray()
         val last = if (arr.length() > 0) arr.optJSONArray(arr.length() - 1) else null
@@ -116,7 +117,8 @@ object Positions {
         saveTracks(ctx, prune(all))
     }
 
-    fun addOwn(ctx: Context, loc: Location) = addTrack(ctx, OWN, loc.latitude, loc.longitude, System.currentTimeMillis())
+    fun addOwn(ctx: Context, loc: Location) =
+        addTrack(ctx, OWN, loc.latitude, loc.longitude, System.currentTimeMillis(), Config.name(ctx).ifBlank { "Ich" })
 
     fun tracks(ctx: Context): Map<String, List<TrackPoint>> = synchronized(this) {
         val all = prune(loadTracks(ctx))

@@ -15,6 +15,24 @@ object PhoneStatus {
     private const val KEY = "oma_status"
     private const val KEY_AT = "oma_status_at"
     private const val KEY_FIELDS = "oma_status_fields"
+    private const val KEY_ALL = "omas"
+
+    /** Family phone: one line per Omatelefon heard from, newest first, for the group tab. */
+    fun all(ctx: Context): String {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val all = p.getString(KEY_ALL, null)?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+            ?: return "· (noch keins gemeldet)"
+        val now = System.currentTimeMillis()
+        return all.keys().asSequence().mapNotNull { all.optJSONObject(it) }
+            .sortedByDescending { it.optString("at").toLongOrNull() ?: 0 }
+            .joinToString("\n") { o ->
+                val at = o.optString("at").toLongOrNull() ?: 0
+                "· " + (o.optString("name").ifBlank { "Omatelefon" }) + " · ${o.optString("model")} · Version ${o.optString("versionName")}" +
+                    " · Akku ${o.optString("battery")} %" + (if (o.optString("charging") == "1") " (lädt)" else "") +
+                    " · Sturzerkennung ${o.optString("fall")} · gemeldet " +
+                    DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS)
+            }
+    }
 
     /** Family phone: the fields of the last report, for the traffic light; null if none. */
     fun fields(ctx: Context): Map<String, String>? =
@@ -32,6 +50,7 @@ object PhoneStatus {
         }
         return Activities.fields(ctx) + mapOf(
             "type" to "status",
+            "id" to Config.deviceId(ctx),
             "versionName" to BuildConfig.VERSION_NAME,
             "versionCode" to BuildConfig.VERSION_CODE.toString(),
             "battery" to battery.toString(),
@@ -62,6 +81,13 @@ object PhoneStatus {
         val at = data["sent"]?.toLongOrNull()?.coerceAtMost(now) ?: now
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY, line).putLong(KEY_AT, at).putString(KEY_FIELDS, SealedStatus.encode(data)).apply()
+        // Every Omatelefon heard from, by its id (0.0.49; older versions send none: one entry for them).
+        synchronized(this) {
+            val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val all = p.getString(KEY_ALL, null)?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: org.json.JSONObject()
+            all.put(data["id"] ?: "old", org.json.JSONObject(data + ("at" to at.toString())))
+            p.edit().putString(KEY_ALL, all.toString()).apply()
+        }
         DiagLog.i("Omatelefon status: ${data["versionName"]}, battery ${data["battery"]} %, fall ${data["fall"]}")
     }
 

@@ -493,5 +493,28 @@ or when the Omatelefon ends it. Ending on a family phone sends
 `outing-end` to the Omatelefon; ending on the Omatelefon sends
 `outing-end` to the family phones, whose services stop. An automatic
 request that arrives when no outing is running is ignored and answered
-with `outing-end`, so it can never start a new outing by itself. A toast
+with `outing-left`, so it can never start a new outing by itself. A toast
 says when the outing starts and stops.
+
+## Tracks, arrows, leaving, recording (0.0.46–0.0.51)
+
+- **Tracks**: the map draws the last 30 minutes of every phone it shows,
+  in that phone's colour. The points are kept only on this phone and
+  dropped after 30 min.
+- **Direction**: positions carry `bearing` and `speed` when Android knows
+  them and the phone moves (> 0.5 m/s); the map draws an arrow pointing the
+  way, and the speed next to the name.
+- **Leaving** affects only the one who leaves. A family phone that leaves
+  (← on the map, or „Beenden“ in the notification) sends `position-leave`
+  and disappears from the others' maps; the outing goes on for them. The
+  Omatelefon's „Ausflug verlassen“ sends `outing-left`: the family phones
+  stop asking her and take her off the map until someone asks her again
+  by hand (with a notice).
+- **Recording**: on the Gruppe tab (formerly Familie-Telefone), the switch
+  „Gruppen-GPS-Spuren aufzeichnen“ (off by default) records every position
+  this phone sees to a file on this phone; „Herunterladen“ saves it as GPX
+  (one track per phone), „Löschen“ deletes it.
+- **Gruppe tab** lists every Omatelefon heard from (status now carries the
+  Omatelefon's random `id`), then the family phones. Home screen and map
+  still show one Omatelefon (the latest).
+- The map uses the name entered on the Omatelefon.

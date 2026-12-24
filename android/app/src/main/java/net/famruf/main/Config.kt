@@ -62,6 +62,10 @@ object Config {
 
     fun setLocationSharing(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("location_sharing", on).apply()
 
+    fun recordTraces(ctx: Context): Boolean = prefs(ctx).getBoolean("record_traces", false)
+
+    fun setRecordTraces(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("record_traces", on).apply()
+
     fun activitySharing(ctx: Context): Boolean = prefs(ctx).getBoolean("activity_sharing", false)
 
     fun setActivitySharing(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("activity_sharing", on).apply()

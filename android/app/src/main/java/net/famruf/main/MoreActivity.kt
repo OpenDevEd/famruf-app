@@ -144,12 +144,49 @@ class MoreActivity : AppCompatActivity() {
     }
 
     private fun phonesPage() {
-        title.text = "Familie-Telefone"
+        title.text = "Gruppe"
         val t = text("", 17f)
         body.addView(t)
         body.addView(note("Jedes Familie-Telefon meldet einmal am Tag seine Version. " +
             "Meldet sich eines ${Members.SILENT_H} Stunden nicht, wird es markiert."), lp(top = 16))
-        refresher = { t.text = Members.shown(this).removePrefix("Familie-Telefone:\n") }
+        body.addView(heading("GPS-Spuren"), lp(top = 24))
+        body.addView(androidx.appcompat.widget.SwitchCompat(this).apply {
+            text = "Gruppen-GPS-Spuren aufzeichnen"; textSize = 18f
+            isChecked = Config.recordTraces(this@MoreActivity)
+            setOnCheckedChangeListener { _, on ->
+                Config.setRecordTraces(this@MoreActivity, on)
+                DiagLog.i("Recording group GPS traces switched ${if (on) "on" else "off"}")
+            }
+        })
+        val traceInfo = text("", 15f)
+        body.addView(traceInfo)
+        body.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(button("Herunterladen") {
+                saveGpx.launch("famruf-spuren-" + java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.ROOT)
+                    .format(java.util.Date()) + ".gpx")
+            })
+            addView(button("Löschen") {
+                androidx.appcompat.app.AlertDialog.Builder(this@MoreActivity)
+                    .setTitle("Aufzeichnung löschen?")
+                    .setPositiveButton("Löschen") { _, _ -> Traces.clear(this@MoreActivity); refresher?.invoke() }
+                    .setNegativeButton("Abbrechen", null).show()
+            })
+        })
+        body.addView(note("Zeichnet jeden Standort auf, den dieses Telefon sieht (eigener, Omatelefon, " +
+            "andere Familie-Telefone auf der Karte), nur auf diesem Telefon. „Herunterladen“ speichert eine GPX-Datei."))
+        refresher = {
+            t.text = "Omatelefon:\n" + PhoneStatus.all(this) + "\n\n" + Members.shown(this)
+            traceInfo.text = Traces.summary(this)
+        }
+    }
+
+    private val saveGpx = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching { contentResolver.openOutputStream(uri)?.use { it.write(Traces.gpx(this).toByteArray()) } }
+            .onSuccess { Actions.toast(this, "GPX-Datei gespeichert") }
+            .onFailure { DiagLog.e("GPX export failed", it); Actions.toast(this, "Speichern fehlgeschlagen") }
     }
 
     private fun updatesPage() {

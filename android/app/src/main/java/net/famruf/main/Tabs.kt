@@ -47,7 +47,7 @@ object Tabs {
             for ((t, res, desc) in listOf(
                 Triple(Tab.EVENTS, R.drawable.ic_events, "Ereignisse"),
                 Triple(Tab.LOGS, R.drawable.ic_logs, "Protokoll"),
-                Triple(Tab.PHONES, R.drawable.ic_group, "Familie-Telefone"),
+                Triple(Tab.PHONES, R.drawable.ic_group, "Gruppe"),
                 Triple(Tab.UPDATES, R.drawable.ic_update, "Updates"),
                 Triple(Tab.SETUP, R.drawable.ic_settings, "Einrichtung & Tests"),
             )) row.addView(icon(res, desc, t == selected) {
